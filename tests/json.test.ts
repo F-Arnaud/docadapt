@@ -29,3 +29,22 @@ describe('lecture du JSON de l’IA', () => {
     expect(parseModelJson(messageText(content))).toEqual(QCM);
   });
 });
+
+import { buildPrompt, frTypo } from '../api/_lib/prompts';
+
+describe('prompts et typographie', () => {
+  it('typographie française', () => {
+    expect(frTypo('quel est le pigment vert ?', 'question')).toBe('Quel est le pigment vert\u00a0?');
+    expect(frTypo('Pourquoi la plante a-t-elle besoin de lumière', 'question')).toBe('Pourquoi la plante a-t-elle besoin de lumière\u00a0?');
+    expect(frTypo('Cite deux besoins de la plante', 'question')).toBe('Cite deux besoins de la plante.');
+    expect(frTypo('la chlorophylle.', 'none')).toBe('La chlorophylle');
+    expect(frTypo('Il dit : «oui»')).toBe('Il dit\u00a0: «\u00a0oui\u00a0»');
+  });
+  it('le prompt QCM contient le niveau, les règles et les exemples', () => {
+    const p = buildPrompt({ kind: 'qcm', text: 'Un texte de cours assez long.', options: { niveau: 'CM2', nbQcm: 4, nbQuestions: 2 } });
+    expect(p.user).toContain('élève de CM2');
+    expect(p.user).toContain('4 questions à choix multiple');
+    expect(p.user).toContain('Exemples de bonnes formulations');
+    expect(p.user).toContain('15 mots au plus');
+  });
+});
