@@ -24,3 +24,26 @@ export interface QcmResult {
 }
 
 export type AdaptResult = TrousResult | QcmResult;
+
+// Analyse grammaticale (option « Grammaire »).
+
+/** Une phrase à analyser : ses mots, numérotés dans l'ordre du document. */
+export type GrammairePhrase = { i: number; w: string }[];
+
+export interface GrammaireRequest {
+  phrases: GrammairePhrase[];
+}
+
+export interface GrammaireLabel {
+  /** Classe grammaticale (nature). */
+  nature: string;
+  /** Fonction dans la phrase (vide si sans objet). */
+  fonction: string;
+  /** Précision, surtout pour les verbes : infinitif, temps. */
+  detail: string;
+}
+
+export interface GrammaireResult {
+  /** Étiquettes par numéro de mot. */
+  mots: Record<number, GrammaireLabel>;
+}

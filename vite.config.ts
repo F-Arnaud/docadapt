@@ -8,7 +8,7 @@ function devApi(): Plugin {
     name: 'docadapt-dev-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const m = req.url?.match(/^\/api\/(adapt|ocr)\b/);
+        const m = req.url?.match(/^\/api\/(adapt|ocr|grammaire)\b/);
         if (!m) return next();
         const chunks: Buffer[] = [];
         for await (const c of req) chunks.push(c as Buffer);

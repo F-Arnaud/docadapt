@@ -1,4 +1,4 @@
-import type { AdaptRequest } from '../../shared/types';
+import type { AdaptRequest, GrammaireRequest, GrammaireResult } from '../../shared/types';
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   let r: Response;
@@ -18,3 +18,4 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 export const adapt = <T>(req: AdaptRequest) => post<T>('/api/adapt', req);
 export const ocr = (dataUrl: string) => post<{ text: string }>('/api/ocr', { dataUrl });
+export const grammaire = (req: GrammaireRequest) => post<GrammaireResult>('/api/grammaire', req);
