@@ -30,6 +30,13 @@ function blankParagraphs(text: string, words: string[], firstOnly: boolean, firs
   const used: string[] = [];
   const blocks = paragraphs(text).map((p) => {
     let spans = findSpans(p, words.map((value) => ({ value, tag: 'trou' })));
+    // Jamais deux trous qui se suivent : il faut au moins un mot entre deux trous.
+    let prevEnd = -1;
+    spans = spans.filter((s) => {
+      if (prevEnd >= 0 && !/[\p{L}\p{N}]/u.test(p.slice(prevEnd, s.start))) return false;
+      prevEnd = s.end;
+      return true;
+    });
     if (firstOnly) {
       spans = spans.filter((s) => {
         const k = norm(p.slice(s.start, s.end));

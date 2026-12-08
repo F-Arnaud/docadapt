@@ -20,7 +20,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!count) throw new HttpError(400, 'Aucune phrase à analyser.');
     if (count > MAX_MOTS) throw new HttpError(413, 'Trop de mots à analyser en une fois.');
     const valid = new Set(phrases.flat().map((m) => m.i));
-    const result = await chatJson(GRAMMAIRE_SYSTEM, buildGrammairePrompt(phrases), {
+    const textes = Array.isArray(body.textes) ? body.textes.map((t) => (typeof t === 'string' ? t.slice(0, 600) : '')) : [];
+    const result = await chatJson(GRAMMAIRE_SYSTEM, buildGrammairePrompt(phrases, textes), {
       model: GRAMMAIRE_MODEL(),
       maxTokens: count * 25 + 200,
       attempts: 1,

@@ -8,7 +8,7 @@ import { adapt } from '../lib/api';
 import { download, exportDocx, safeName } from '../lib/exportDocx';
 import type { Layout, Sheet } from '../lib/sheet';
 import { speak, speechSupported } from '../lib/speech';
-import { guessKeywords, norm, paragraphs, sentences } from '../lib/text';
+import { guessKeywords, norm, paragraphs, sentences, withoutProperNouns } from '../lib/text';
 import { buildQcm, buildSpacing, buildTrous } from './builders';
 import type { Adaptation } from './catalog';
 import type { Doc } from '../components/DocInput';
@@ -124,7 +124,7 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
   }
 
   const generate = () => {
-    if (id === 'trous') return run(() => adapt<TrousResult>({ kind: 'trous', text: doc.text, options: { nbMots } }), (r) => setKeywords(r.mots_cles));
+    if (id === 'trous') return run(() => adapt<TrousResult>({ kind: 'trous', text: doc.text, options: { nbMots } }), (r) => setKeywords(withoutProperNouns(r.mots_cles, doc.text)));
     if (id === 'qcm') return run(() => adapt<QcmResult>({ kind: 'qcm', text: doc.text, options: { niveau, ...qcmOpt } }), setQcm);
   };
 

@@ -148,7 +148,27 @@ const STOP = new Set(
   ).split(' '),
 );
 
-/** Repli sans IA : mots longs et répétés, hors mots outils. */
+/**
+ * Retire les noms propres d'une liste de mots-clés : mots qui, dans le texte,
+ * n'apparaissent qu'avec une majuscule ailleurs qu'en début de phrase.
+ */
+export function withoutProperNouns(words: string[], text: string): string[] {
+  return words.filter((w) => {
+    if (w.charAt(0) === w.charAt(0).toLowerCase()) return true;
+    const re = new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'gu');
+    for (const m of text.matchAll(re)) {
+      const start = (m.index ?? 0) + m[1].length;
+      const before = text.slice(0, start).replace(/[ \t\u00a0]+$/, '');
+      // En début de phrase ou de ligne, la majuscule ne prouve rien…
+      if (before && !/[.!?…:«\n]$/.test(before)) return false;
+      // …sauf devant un autre mot à majuscule (« Maître Corbeau »).
+      if (/^[ \u00a0]+\p{Lu}/u.test(text.slice(start + w.length))) return false;
+    }
+    return true;
+  });
+}
+
+/** Choix rapide (sans appel au serveur) : mots longs et répétés, hors mots outils et noms propres. */
 export function guessKeywords(text: string, count: number): string[] {
   const freq = new Map<string, { word: string; n: number }>();
   for (const tk of tokenize(text)) {
@@ -159,8 +179,8 @@ export function guessKeywords(text: string, count: number): string[] {
     e.n += 1;
     freq.set(k, e);
   }
-  return [...freq.values()]
+  const ranked = [...freq.values()]
     .sort((a, b) => b.n * Math.log(b.word.length) - a.n * Math.log(a.word.length))
-    .slice(0, count)
     .map((e) => e.word);
+  return withoutProperNouns(ranked, text).slice(0, count);
 }
