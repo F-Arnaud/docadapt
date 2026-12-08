@@ -25,13 +25,22 @@ function header(req: ApiRequest, name: string): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** Vérifie la méthode, le code d'accès facultatif, et renvoie le corps JSON. */
+/** N'accepte que les requêtes envoyées par l'app elle-même (même adresse), pas par un autre site. */
+function sameOrigin(req: ApiRequest): boolean {
+  const origin = header(req, 'origin');
+  const host = header(req, 'x-forwarded-host') ?? header(req, 'host');
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+/** Vérifie la méthode et la provenance, et renvoie le corps JSON. */
 export function guard(req: ApiRequest): Record<string, unknown> {
   if (req.method !== 'POST') throw new HttpError(405, 'Méthode non autorisée.');
-  const expected = process.env.APP_ACCESS_CODE;
-  if (expected && header(req, 'x-access-code') !== expected) {
-    throw new HttpError(401, "Code d'accès manquant ou incorrect. Renseignez-le dans les réglages de l'application.");
-  }
+  if (!sameOrigin(req)) throw new HttpError(403, 'Requête refusée.');
   let body = req.body;
   if (typeof body === 'string') {
     try {

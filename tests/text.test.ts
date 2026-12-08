@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGras, buildQcm, buildSpacing, buildTrous } from '../src/adaptations/builders';
+import { buildQcm, buildSpacing, buildTrous } from '../src/adaptations/builders';
 import { joinLines } from '../src/lib/importFile';
 import { findDefinitionSpans, findSpans, guessKeywords, sentences, tokenize } from '../src/lib/text';
 import { normalize } from '../api/_lib/prompts';
@@ -45,12 +45,6 @@ describe('fiches', () => {
     const blanks = s.blocks.flatMap((b) => b.runs).filter((r) => r.blank);
     expect(blanks.map((r) => r.text)).toEqual(['photosynthèse', 'plantes', 'chlorophylle']);
     expect(s.blocks.some((b) => b.kind === 'box')).toBe(true);
-  });
-  it('gras et surlignage', () => {
-    const s = buildGras('Cours', COURS, { bold: ['chlorophylle', 'oxygène'], definitions: ['La chlorophylle est le pigment vert des feuilles.'] });
-    const runs = s.blocks.flatMap((b) => b.runs);
-    expect(runs.find((r) => r.text === 'chlorophylle')).toMatchObject({ bold: true, highlight: true });
-    expect(runs.find((r) => r.text === 'oxygène')).toMatchObject({ bold: true });
   });
   it('une phrase par ligne', () => {
     const s = buildSpacing('Cours', COURS, { sentencePerLine: true, alternateColors: true, numberSentences: false });

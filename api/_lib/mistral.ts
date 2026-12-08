@@ -8,7 +8,7 @@ function apiKey(): string {
   if (!key) {
     throw new HttpError(
       503,
-      "La clé API Mistral n'est pas configurée sur le serveur (variable MISTRAL_API_KEY).",
+      "Le service d'IA n'est pas configuré sur le serveur.",
     );
   }
   return key;
@@ -23,9 +23,9 @@ async function call(path: string, payload: unknown): Promise<any> {
   if (!r.ok) {
     const detail = await r.text().catch(() => '');
     console.error('Mistral', r.status, detail.slice(0, 500));
-    if (r.status === 401) throw new HttpError(502, 'La clé API Mistral est refusée par Mistral.');
-    if (r.status === 429) throw new HttpError(429, 'Trop de requêtes vers Mistral, réessayez dans un instant.');
-    throw new HttpError(502, `Mistral a renvoyé une erreur (${r.status}).`);
+    if (r.status === 401) throw new HttpError(502, "Le service d'IA est momentanément indisponible.");
+    if (r.status === 429) throw new HttpError(429, 'Trop de demandes en ce moment, réessayez dans un instant.');
+    throw new HttpError(502, `Le service d'IA a renvoyé une erreur (${r.status}).`);
   }
   return r.json();
 }

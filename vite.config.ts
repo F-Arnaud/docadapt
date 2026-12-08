@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'NumAdapt – adapter les documents pour les élèves à PAP',
           short_name: 'NumAdapt',
-          description: 'Textes à trous, dictées, QCM, mise en évidence et mise en page adaptée.',
+          description: 'Textes à trous, QCM et lecture à voix haute, avec une mise en page adaptée.',
           lang: 'fr',
           start_url: '/',
           display: 'standalone',

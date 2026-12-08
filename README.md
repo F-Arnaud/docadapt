@@ -11,15 +11,13 @@ pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles d
 3. **Obtenir la fiche adaptée**, la retoucher, puis l'**imprimer / enregistrer en PDF** ou l'**exporter en Word**.
    Les fiches avec réponses ont une version élève et un corrigé.
 
-## Les 5 adaptations
+## Les 3 adaptations
 
 | Adaptation | Ce qu'elle fait | IA |
 | --- | --- | --- |
 | 🧩 Texte à trous | L'IA choisit les mots-clés du cours, qui deviennent des trous. Boîte à mots, première lettre, un seul trou par mot. On touche un mot pour ajouter ou retirer un trou. Bouton « Sans IA » de secours. | oui |
-| 🎧 Dictée à trous | L'IA rédige une dictée originale à partir du document, selon le niveau (CP → lycée), la longueur, le nombre de trous et les points à travailler. Lecture à voix haute (texte entier ou phrase par phrase, en groupes de souffle, vitesse réglable). | oui |
 | ✅ QCM et compréhension | Questions à choix multiple et questions ouvertes, texte joint ou non, corrigé. | oui |
-| 🖍️ Mots importants et définitions | Mots importants en gras, définitions surlignées en jaune. On touche un mot pour le mettre en gras ou l'enlever. | oui |
-| ↕️ Texte aéré | Une phrase par ligne, numérotation, alternance de deux couleurs, lecture à voix haute. | non |
+| 🔊 Écouter | Lecture à voix haute (tout le texte ou phrase par phrase, vitesse réglable), avec une mise en page aérée : une phrase par ligne, numérotation, alternance de deux couleurs. | non |
 
 Pour toutes les fiches, le panneau **Mise en forme** règle la police (Arial, Verdana, Lexend, OpenDyslexic…),
 la taille, l'interlignage et les espacements. Les réglages sont mémorisés sur l'appareil.
@@ -30,12 +28,13 @@ la taille, l'interlignage et les espacements. Les réglages sont mémorisés sur
 - **Lecture des fichiers dans le navigateur** : `mammoth` (.docx), `pdfjs-dist` (PDF avec texte).
 - **Fonctions serveur Vercel** (dossier `api/`), qui gardent la clé Mistral côté serveur :
   - `POST /api/ocr` : Mistral OCR (`mistral-ocr-latest`) pour les PDF scannés, les photos et les .doc ;
-  - `POST /api/adapt` : modèle de langage Mistral en mode JSON pour les adaptations 1 à 4.
+  - `POST /api/adapt` : modèle de langage Mistral en mode JSON pour le texte à trous et le QCM.
 - **Exports** : impression du navigateur (→ PDF) et fichier Word généré avec `docx`.
 - **Audio** : synthèse vocale du navigateur (gratuite, aucune donnée envoyée).
 
 Seul le texte du document est envoyé à Mistral (hébergé en Europe), et seulement pour les adaptations avec IA.
 N'importez pas de documents contenant des données personnelles d'élèves.
+Les fonctions `api/` refusent les requêtes qui ne viennent pas de l'app elle-même (en-tête `Origin`).
 
 ## Mise en ligne sur Vercel
 
@@ -44,8 +43,6 @@ N'importez pas de documents contenant des données personnelles d'élèves.
 2. Dans **Settings → Environment Variables**, ajouter :
    - `MISTRAL_API_KEY` : votre clé, créée sur [console.mistral.ai](https://console.mistral.ai) ;
    - `MISTRAL_MODEL` (facultatif) : `mistral-large-latest` par défaut, `mistral-small-latest` coûte moins cher ;
-   - `APP_ACCESS_CODE` (facultatif, conseillé) : un code à saisir dans ⚙️ Réglages de l'app,
-     pour que personne d'autre n'utilise votre clé.
 3. Redéployer. L'app est disponible à l'adresse donnée par Vercel (par ex. `https://docadapt.vercel.app`).
 
 Limite : un fichier envoyé à l'OCR ne doit pas dépasser environ 3 Mo (limite de Vercel).

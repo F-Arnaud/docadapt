@@ -33,10 +33,3 @@ export function speak(parts: string[], rate: number, onPart?: (i: number) => voi
   };
 }
 
-/** Découpe une phrase de dictée en groupes de souffle (virgules, points-virgules, deux-points). */
-export function breathGroups(sentence: string): string[] {
-  return sentence
-    .split(/(?<=[,;:])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
