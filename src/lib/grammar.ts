@@ -1,7 +1,7 @@
 // Option « Grammaire » : analyse de la nature et de la fonction des mots du document.
 import type { GrammaireLabel, GrammairePhrase } from '../../shared/types';
 import { grammaire } from './api';
-import type { Block, Run, Sheet } from './sheet';
+import { blankWidth, type Block, type Run, type Sheet } from './sheet';
 import { norm, paragraphs, sentences, tokenize } from './text';
 
 export type Labels = Record<number, GrammaireLabel>;
@@ -218,3 +218,88 @@ export const LEGENDE = [
   ['adverbe', '#00838f'],
   ['autres', '#5d4037'],
 ] as const;
+
+// ---------------------------------------------------------------- Export Word
+
+/** Largeur utile d'une page A4 avec les marges de l'export, en twips. */
+export const PAGE_WIDTH = 11906 - 2 * 1100;
+
+const visibleLabel = (r: Run, g: GrammarView) => {
+  if (r.gi === undefined) return null;
+  const l = g.labels[r.gi];
+  if (!l || (g.mode === 'clic' && !g.revealed.has(r.gi))) return null;
+  const lines = labelText(l, g.nature, g.fonction);
+  return lines.length ? { lines, color: natureColor(l.nature) } : null;
+};
+
+export const hasVisibleLabel = (b: Block, g: GrammarView) => b.runs.some((r) => visibleLabel(r, g));
+
+export interface GramCell {
+  runs: Run[];
+  label: string[];
+  color: string;
+  width: number;
+}
+
+/** Regroupe les morceaux d'un paragraphe en « cases » : un mot (avec sa ponctuation collée) et son étiquette. */
+export function gramCells(runs: Run[], g: GrammarView): GramCell[] {
+  const cells: GramCell[] = [];
+  let cur: GramCell | null = null;
+  const open = () => {
+    cur = { runs: [], label: [], color: '#000000', width: 0 };
+    cells.push(cur);
+    return cur;
+  };
+  for (const r of runs) {
+    if (r.gi !== undefined) {
+      const c = open();
+      c.runs.push(r);
+      const v = visibleLabel(r, g);
+      if (v) {
+        c.label = v.lines;
+        c.color = v.color;
+      }
+      continue;
+    }
+    // Texte sans numéro : la ponctuation se colle à la case en cours, les espaces ferment la case.
+    for (const piece of r.text.split(/(\s+)/)) {
+      if (!piece) continue;
+      if (/^\s+$/.test(piece)) {
+        cur = null;
+        continue;
+      }
+      (cur ?? open()).runs.push({ ...r, text: piece, gi: undefined });
+    }
+  }
+  return cells.filter((c) => c.runs.some((r) => r.text.trim() || r.blank));
+}
+
+/** Largeur approximative d'un texte, en twips (Arial : ~0,55 em par caractère). */
+export function textTwips(text: string, sizePt: number, letterSpacingEm: number, bold = false): number {
+  const per = sizePt * (bold ? 0.6 : 0.55) + sizePt * letterSpacingEm;
+  return Math.ceil(text.length * per * 20);
+}
+
+/** Répartit les cases en lignes qui tiennent dans la largeur de la page. */
+export function packLines(
+  cells: GramCell[],
+  m: { lineWidth: number; textWidth: (t: string) => number; labelWidth: (t: string) => number },
+): GramCell[][] {
+  const lines: GramCell[][] = [];
+  let line: GramCell[] = [];
+  let used = 0;
+  for (const c of cells) {
+    const text = c.runs.map((r) => (r.blank ? '_'.repeat(blankWidth(r.text)) : r.text)).join('');
+    const w = Math.max(c.label.length ? Math.max(...c.label.map(m.labelWidth)) : 0, m.textWidth(text)) + 160;
+    c.width = Math.min(w, m.lineWidth);
+    if (used + c.width > m.lineWidth && line.length) {
+      lines.push(line);
+      line = [];
+      used = 0;
+    }
+    line.push(c);
+    used += c.width;
+  }
+  if (line.length) lines.push(line);
+  return lines;
+}
