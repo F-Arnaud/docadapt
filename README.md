@@ -37,7 +37,21 @@ la taille, l'interlignage et les espacements. Les réglages sont mémorisés sur
 Seul le texte du document est envoyé à Mistral (hébergé en Europe), et seulement pour les adaptations avec IA.
 N'importez pas de documents contenant des données personnelles d'élèves.
 
-## Mise en ligne sur Vercel
+## Mise en ligne automatique depuis GitHub (recommandé)
+
+Le workflow `.github/workflows/deploy.yml` met l'app en ligne sur Vercel à chaque mise à jour de `main`.
+À faire une seule fois :
+
+1. Sur [vercel.com/account/tokens](https://vercel.com/account/tokens) (connexion avec GitHub ou Google),
+   créer un jeton (« Create Token », portée : votre compte, expiration au choix).
+2. Sur GitHub, dans **Settings → Secrets and variables → Actions → New repository secret**, créer :
+   - `VERCEL_TOKEN` : le jeton Vercel ;
+   - `MISTRAL_API_KEY` : la clé API Mistral ;
+   - `APP_ACCESS_CODE` (facultatif, conseillé) : un code à saisir dans ⚙️ Réglages de l'app.
+3. Onglet **Actions → Mise en ligne (Vercel) → Run workflow**. L'adresse de l'app s'affiche dans le résumé
+   du workflow (par ex. `https://docadapt.vercel.app`).
+
+## Mise en ligne manuelle sur Vercel
 
 1. Créer un compte sur [vercel.com](https://vercel.com) et importer le dépôt GitHub `docadapt`
    (Vercel détecte Vite tout seul).
