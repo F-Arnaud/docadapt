@@ -1,7 +1,7 @@
 // Transforme le texte (et la réponse de l'IA) en fiches prêtes à afficher, imprimer et exporter.
-import type { DicteeResult, QcmResult } from '../../shared/types';
+import type { QcmResult } from '../../shared/types';
 import { block, t, type Block, type Run, type Sheet } from '../lib/sheet';
-import { findDefinitionSpans, findSpans, norm, paragraphs, sentences, type Span } from '../lib/text';
+import { findSpans, norm, paragraphs, sentences, type Span } from '../lib/text';
 
 function runsFromSpans(text: string, spans: Span[], style: (tag: string, piece: string) => Partial<Run>): Run[] {
   const runs: Run[] = [];
@@ -62,24 +62,6 @@ export function buildTrous(title: string, text: string, keywords: string[], o: T
   };
 }
 
-export interface DicteeSheetOptions {
-  wordBank: boolean;
-  firstLetter: boolean;
-}
-
-export function buildDictee(d: DicteeResult, o: DicteeSheetOptions): Sheet {
-  const { blocks, used } = blankParagraphs(d.texte, d.mots_a_trouver, false, o.firstLetter);
-  return {
-    title: d.titre,
-    blocks: [
-      block('title', t(d.titre)),
-      block('paragraph', t('Consigne : ', { bold: true }), t('écoute la dictée et écris les mots qui manquent.')),
-      ...(o.wordBank && used.length ? [wordBank(used)] : []),
-      ...blocks,
-    ],
-  };
-}
-
 export interface QcmSheetOptions {
   includeText: boolean;
 }
@@ -111,40 +93,6 @@ export function buildQcm(title: string, text: string, q: QcmResult, o: QcmSheetO
     }
   }
   return { title, blocks };
-}
-
-export interface GrasOptions {
-  bold: string[];
-  definitions: string[];
-}
-
-export function buildGras(title: string, text: string, o: GrasOptions): Sheet {
-  const blocks = paragraphs(text).map((p) => {
-    const defs = findDefinitionSpans(p, o.definitions, 'def');
-    const runs: Run[] = [];
-    let last = 0;
-    const pushPlain = (s: string) => {
-      const spans = findSpans(s, o.bold.map((value) => ({ value, tag: 'b' })));
-      runs.push(...runsFromSpans(s, spans, () => ({ bold: true })));
-    };
-    for (const d of defs) {
-      if (d.start > last) pushPlain(p.slice(last, d.start));
-      const inner = p.slice(d.start, d.end);
-      const spans = findSpans(inner, o.bold.map((value) => ({ value, tag: 'b' })));
-      runs.push(...runsFromSpans(inner, spans, () => ({ bold: true })).map((r) => ({ ...r, highlight: true })));
-      last = d.end;
-    }
-    if (last < p.length) pushPlain(p.slice(last));
-    return block('paragraph', ...runs);
-  });
-  return {
-    title,
-    blocks: [
-      block('title', t(title)),
-      block('box', t('Les mots importants', { bold: true }), t(' sont en gras. '), t('Les définitions à retenir', { highlight: true }), t(' sont surlignées.')),
-      ...blocks,
-    ],
-  };
 }
 
 export interface SpacingOptions {

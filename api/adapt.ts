@@ -3,7 +3,7 @@ import { guard, HttpError, sendError, type ApiRequest, type ApiResponse } from '
 import { chatJson } from './_lib/mistral.js';
 import { buildPrompt, normalize } from './_lib/prompts.js';
 
-const KINDS = ['trous', 'dictee', 'qcm', 'gras'];
+const KINDS = ['trous', 'qcm'];
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {

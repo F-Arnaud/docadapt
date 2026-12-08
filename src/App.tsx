@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { ADAPTATIONS, type AdaptationId } from './adaptations/catalog';
 import { Workspace } from './adaptations/Workspace';
 import { DocInput, type Doc } from './components/DocInput';
-import { getAccessCode, setAccessCode } from './lib/api';
 import { DEFAULT_LAYOUT, type Layout } from './lib/sheet';
 
 type Step = 'menu' | 'doc' | 'result';
@@ -29,8 +28,6 @@ export default function App() {
   const [choice, setChoice] = useState<AdaptationId | null>(null);
   const [doc, setDoc] = useState<Doc>(() => load('docadapt.doc', { title: '', text: '' }));
   const [layout, setLayout] = useState<Layout>(() => load('docadapt.layout', DEFAULT_LAYOUT));
-  const [code, setCode] = useState(getAccessCode);
-  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => { localStorage.setItem('docadapt.layout', JSON.stringify(layout)); }, [layout]);
   useEffect(() => { localStorage.setItem('docadapt.doc', JSON.stringify(doc)); }, [doc]);
@@ -56,28 +53,7 @@ export default function App() {
             Plein écran ↗
           </a>
         )}
-        <button type="button" className="icon" aria-label="Réglages" onClick={() => setShowSettings((s) => !s)}>
-          ⚙️
-        </button>
       </header>
-
-      {showSettings && (
-        <div className="panel settings">
-          <label className="field">
-            <span>Code d’accès (si l’administrateur en a défini un)</span>
-            <input
-              type="password"
-              value={code}
-              autoComplete="off"
-              onChange={(e) => {
-                setCode(e.target.value);
-                setAccessCode(e.target.value);
-              }}
-            />
-          </label>
-          <p className="hint">Les documents sont lus dans votre navigateur. Seul le texte est envoyé à l’IA (Mistral, hébergée en Europe) pour les adaptations qui en ont besoin.</p>
-        </div>
-      )}
 
       <main>
         {step === 'menu' && (
