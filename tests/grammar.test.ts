@@ -27,10 +27,13 @@ describe('grammaire', () => {
     expect(r2.find((r) => r.text.startsWith('1'))?.gi).toBeUndefined();
   });
   it('nettoie la réponse et ignore les numéros inconnus', () => {
-    const out = normalizeGrammaire({ mots: [{ i: 0, n: 'Déterminant', f: 'aucune' }, { i: 1, n: 'nom commun', f: 'sujet' }, { i: 99, n: 'nom' }] }, new Set([0, 1]));
+    const out = normalizeGrammaire({ m: [[0, 'D', '', ''], [1, 'N', 'S', ''], [2, 'V', 'V', 'manger, présent'], [99, 'N', '', '']] }, new Set([0, 1, 2]));
     expect(out[0]).toEqual({ nature: 'déterminant', fonction: '', detail: '' });
-    expect(out[1].fonction).toBe('sujet');
+    expect(out[1]).toEqual({ nature: 'nom commun', fonction: 'sujet', detail: '' });
+    expect(out[2].detail).toBe('manger, présent');
     expect(out[99]).toBeUndefined();
+    const old = normalizeGrammaire({ mots: [{ i: 0, n: 'Déterminant', f: 'aucune' }] }, new Set([0]));
+    expect(old[0]).toEqual({ nature: 'déterminant', fonction: '', detail: '' });
   });
   it('abrège les étiquettes', () => {
     expect(natureShort('déterminant')).toBe('dét.');
@@ -39,6 +42,6 @@ describe('grammaire', () => {
     expect(fonctionShort('noyau de la phrase')).toBe('');
   });
   it('le prompt liste les mots numérotés', () => {
-    expect(buildGrammairePrompt(docPhrases('Le chat dort.'))).toContain('Phrase 1 : 0=Le 1=chat 2=dort');
+    expect(buildGrammairePrompt(docPhrases('Le chat dort.'))).toContain('0:Le 1:chat 2:dort');
   });
 });

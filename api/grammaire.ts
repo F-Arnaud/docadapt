@@ -1,5 +1,5 @@
 import type { GrammairePhrase } from '../shared/types.js';
-import { MAX_MOTS, GRAMMAIRE_SYSTEM, buildGrammairePrompt, normalizeGrammaire } from './_lib/grammaire.js';
+import { MAX_MOTS, GRAMMAIRE_MODEL, GRAMMAIRE_SYSTEM, buildGrammairePrompt, normalizeGrammaire } from './_lib/grammaire.js';
 import { guard, HttpError, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js';
 import { chatJson } from './_lib/mistral.js';
 
@@ -20,7 +20,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!count) throw new HttpError(400, 'Aucune phrase à analyser.');
     if (count > MAX_MOTS) throw new HttpError(413, 'Trop de mots à analyser en une fois.');
     const valid = new Set(phrases.flat().map((m) => m.i));
-    const result = await chatJson(GRAMMAIRE_SYSTEM, buildGrammairePrompt(phrases));
+    const result = await chatJson(GRAMMAIRE_SYSTEM, buildGrammairePrompt(phrases), {
+      model: GRAMMAIRE_MODEL(),
+      maxTokens: count * 25 + 200,
+      attempts: 1,
+    });
     res.status(200).json({ mots: normalizeGrammaire(result, valid) });
   } catch (err) {
     sendError(res, err);
