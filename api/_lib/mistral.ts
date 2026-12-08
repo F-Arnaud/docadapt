@@ -3,6 +3,15 @@ import { messageText, parseModelJson } from './json.js';
 
 const BASE = 'https://api.mistral.ai/v1';
 
+class TimeoutError extends Error {
+  constructor() {
+    super('timeout');
+    this.name = 'TimeoutError';
+  }
+}
+
+const LENT = 'NumAdapt met trop de temps à répondre. Réessayez, ou essayez avec un texte plus court.';
+
 function apiKey(): string {
   const key = process.env.MISTRAL_API_KEY;
   if (!key) {
@@ -14,12 +23,21 @@ function apiKey(): string {
   return key;
 }
 
-async function call(path: string, payload: unknown): Promise<any> {
-  const r = await fetch(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey()}` },
-    body: JSON.stringify(payload),
-  });
+async function call(path: string, payload: unknown, timeoutMs = 0): Promise<any> {
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey()}` },
+      body: JSON.stringify(payload),
+      signal: timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      throw new TimeoutError();
+    }
+    throw err;
+  }
   if (!r.ok) {
     const detail = await r.text().catch(() => '');
     console.error('Mistral', r.status, detail.slice(0, 500));
@@ -46,13 +64,21 @@ export interface ChatOptions {
   model?: string;
   maxTokens?: number;
   attempts?: number;
+  /** Temps total accordé (essais compris), en millisecondes. */
+  budgetMs?: number;
 }
 
 export async function chatJson(system: string, user: string, opts: ChatOptions = {}): Promise<unknown> {
   const model = opts.model || process.env.MISTRAL_MODEL || 'mistral-large-latest';
   const attempts = opts.attempts ?? 2;
+  const deadline = Date.now() + (opts.budgetMs ?? 240_000);
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const out = await call('/chat/completions', {
+    const left = deadline - Date.now();
+    // Un second essai n'a de sens que s'il reste assez de temps pour aboutir.
+    if (attempt > 1 && left < 20_000) break;
+    let out: any;
+    try {
+      out = await call('/chat/completions', {
       model,
       temperature: attempt === 1 ? 0.3 : 0.1,
       max_tokens: opts.maxTokens ?? 8000,
@@ -67,7 +93,11 @@ export async function chatJson(system: string, user: string, opts: ChatOptions =
               : `${user}\n\nIMPORTANT : réponds uniquement avec l'objet JSON, sans bloc de code, sans commentaire, et en restant bref pour ne pas être coupé.`,
         },
       ],
-    });
+      }, left);
+    } catch (err) {
+      if (err instanceof TimeoutError) throw new HttpError(504, LENT);
+      throw err;
+    }
     const choice = out.choices?.[0];
     const text = messageText(choice?.message?.content);
     const parsed = parseModelJson(text);
