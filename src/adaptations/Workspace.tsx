@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { QcmResult, TrousResult } from '../../shared/types';
+import { DEFAULT_GRAMMAR, GrammarPanel, type GrammarSettings } from '../components/GrammarPanel';
 import { LayoutPanel } from '../components/LayoutPanel';
+import { analyze, annotateSheet, type GrammarView, type Labels } from '../lib/grammar';
 import { SheetView } from '../components/SheetView';
 import { adapt } from '../lib/api';
 import { download, exportDocx, safeName } from '../lib/exportDocx';
@@ -72,6 +74,39 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
   const [qcm, setQcm] = useState<QcmResult | null>(null);
   // Aération
   const [spaceOpt, setSpaceOpt] = useState({ sentencePerLine: true, alternateColors: false, numberSentences: false });
+  // Grammaire (option disponible dans tous les modes)
+  const [gram, setGram] = useState<GrammarSettings>(() => {
+    try {
+      return { ...DEFAULT_GRAMMAR, ...JSON.parse(localStorage.getItem('docadapt.grammaire') ?? '{}') };
+    } catch {
+      return DEFAULT_GRAMMAR;
+    }
+  });
+  useEffect(() => { localStorage.setItem('docadapt.grammaire', JSON.stringify(gram)); }, [gram]);
+  const [labels, setLabels] = useState<Labels | null>(null);
+  const [gStatus, setGStatus] = useState<'idle' | 'busy' | 'ready' | 'error'>('idle');
+  const [gProgress, setGProgress] = useState('');
+  const [gError, setGError] = useState('');
+  const [gTruncated, setGTruncated] = useState(false);
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const runAnalysis = () => {
+    setGStatus('busy');
+    setGError('');
+    analyze(doc.text, (d, total) => setGProgress(total > 1 ? `${d}/${total}` : ''))
+      .then((r) => {
+        setLabels(r.labels);
+        setGTruncated(r.truncated);
+        setGStatus('ready');
+      })
+      .catch((e) => {
+        setGError(e instanceof Error ? e.message : String(e));
+        setGStatus('error');
+      });
+  };
+  useEffect(() => {
+    if (gram.enabled && gStatus === 'idle') runAnalysis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gram.enabled]);
 
   async function run<T>(fn: () => Promise<T>, apply: (r: T) => void) {
     setBusy(true);
@@ -90,7 +125,7 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
     if (id === 'qcm') return run(() => adapt<QcmResult>({ kind: 'qcm', text: doc.text, options: { niveau, ...qcmOpt } }), setQcm);
   };
 
-  // Lance automatiquement l'IA à l'ouverture.
+  // Lance automatiquement l'adaptation à l'ouverture.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -110,6 +145,25 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
     }
   }, [id, title, doc.text, keywords, trousOpt, qcm, qcmOpt, spaceOpt]);
 
+  const grammarOn = gram.enabled && !!labels && (gram.nature || gram.fonction);
+  const shownSheet = useMemo(() => (sheet && grammarOn ? annotateSheet(sheet, doc.text) : sheet), [sheet, grammarOn, doc.text]);
+  const grammarView: GrammarView | undefined = grammarOn
+    ? {
+        labels: labels!,
+        nature: gram.nature,
+        fonction: gram.fonction,
+        mode: gram.mode,
+        revealed,
+        onToggle: (i) =>
+          setRevealed((prev) => {
+            const next = new Set(prev);
+            if (next.has(i)) next.delete(i);
+            else next.add(i);
+            return next;
+          }),
+      }
+    : undefined;
+
   const onWord =
     id === 'trous' && keywords
       ? (w: string) => setKeywords(toggle(keywords, w))
@@ -118,9 +172,9 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
   const showAnswers = adaptation.hasAnswers && answers;
 
   async function exportWord() {
-    if (!sheet) return;
-    const blob = await exportDocx(sheet, layout, showAnswers);
-    download(blob, `${safeName(sheet.title)}${showAnswers ? '_corrige' : ''}.docx`);
+    if (!shownSheet) return;
+    const blob = await exportDocx(shownSheet, layout, showAnswers, grammarView);
+    download(blob, `${safeName(shownSheet.title)}${showAnswers ? '_corrige' : ''}.docx`);
   }
 
   return (
@@ -132,10 +186,10 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
             <Num label="Nombre de mots-clés" value={nbMots} min={3} max={40} onChange={setNbMots} />
             <div className="row wrap">
               <button type="button" className="primary" disabled={busy} onClick={generate}>
-                {keywords ? '🔄 Rechoisir avec l’IA' : '✨ Choisir les mots-clés'}
+                {keywords ? '🔄 Nouvelle proposition' : '✨ Choisir les mots-clés'}
               </button>
-              <button type="button" disabled={busy} onClick={() => setKeywords(guessKeywords(doc.text, nbMots))} title="Choix automatique simple, sans IA">
-                Sans IA
+              <button type="button" disabled={busy} onClick={() => setKeywords(guessKeywords(doc.text, nbMots))} title="Choix automatique simple et immédiat">
+                Choix rapide
               </button>
             </div>
             <Check label="Boîte à mots" checked={trousOpt.wordBank} onChange={(wordBank) => setTrousOpt({ ...trousOpt, wordBank })} />
@@ -169,6 +223,17 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
           </div>
         )}
 
+        <GrammarPanel
+          settings={gram}
+          onChange={setGram}
+          status={gStatus}
+          progress={gProgress}
+          error={gError}
+          truncated={gTruncated}
+          onRetry={runAnalysis}
+          noText={id === 'qcm' && !qcmOpt.includeText}
+        />
+
         <LayoutPanel layout={layout} onChange={onLayout} open={id === 'aeration'} />
       </aside>
 
@@ -194,18 +259,18 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
         </div>
         {busy && (
           <p className="status busy" role="status">
-            L’IA prépare l’adaptation…
+            NumAdapt prépare l’adaptation…
           </p>
         )}
         {error && (
           <p className="error" role="alert">
             {error}
-            {id === 'trous' && ' Vous pouvez utiliser le bouton « Sans IA ».'}
+            {id === 'trous' && ' Vous pouvez utiliser le bouton « Choix rapide ».'}
           </p>
         )}
-        {sheet ? (
+        {shownSheet ? (
           <div className="sheet-wrap">
-            <SheetView sheet={sheet} layout={layout} answers={showAnswers} onWord={showAnswers ? undefined : onWord} />
+            <SheetView sheet={shownSheet} layout={layout} answers={showAnswers} onWord={showAnswers || (grammarView && gram.mode === 'clic') ? undefined : onWord} grammar={grammarView} />
           </div>
         ) : (
           !busy && !error && <p className="placeholder">Le résultat apparaîtra ici.</p>

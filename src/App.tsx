@@ -75,7 +75,6 @@ export default function App() {
                   </span>
                   <span className="card-name">{a.name}</span>
                   <span className="card-desc">{a.description}</span>
-                  {a.ai && <span className="badge">IA</span>}
                 </button>
               ))}
             </div>

@@ -12,6 +12,8 @@ export interface Run {
   color?: string;
   /** Bonne réponse d'un QCM : mise en évidence seulement dans le corrigé. */
   correct?: boolean;
+  /** Numéro du mot dans le document (option Grammaire). */
+  gi?: number;
 }
 
 export type BlockKind = 'title' | 'heading' | 'paragraph' | 'item' | 'choice' | 'answer-lines' | 'box';
@@ -19,6 +21,8 @@ export type BlockKind = 'title' | 'heading' | 'paragraph' | 'item' | 'choice' | 
 export interface Block {
   kind: BlockKind;
   runs: Run[];
+  /** Bloc qui reprend le texte du document (analysable par l'option Grammaire). */
+  doc?: boolean;
 }
 
 export interface Sheet {
@@ -48,6 +52,7 @@ export const FONTS = ['Lexend', 'Arial', 'Verdana', 'Tahoma', 'Century Gothic', 
 
 export const t = (text: string, extra: Partial<Run> = {}): Run => ({ text, ...extra });
 export const block = (kind: BlockKind, ...runs: Run[]): Block => ({ kind, runs });
+export const docBlock = (kind: BlockKind, ...runs: Run[]): Block => ({ kind, runs, doc: true });
 
 /** Longueur visuelle d'un trou : assez pour écrire à la main, sans révéler la longueur exacte. */
 export function blankWidth(answer: string): number {

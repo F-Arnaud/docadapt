@@ -1,14 +1,26 @@
+import { labelText, natureColor, type GrammarView } from './grammar';
 import { blankWidth, type Block, type Layout, type Run, type Sheet } from './sheet';
 
 const twips = (pt: number) => Math.round(pt * 20);
 
-export async function exportDocx(sheet: Sheet, layout: Layout, answers: boolean): Promise<Blob> {
+export async function exportDocx(sheet: Sheet, layout: Layout, answers: boolean, grammar?: GrammarView): Promise<Blob> {
   const d = await import('docx');
   const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle } = d;
   // Lexend et OpenDyslexic doivent être installées sur l'ordinateur pour s'afficher dans Word.
   const base = { font: layout.font, size: Math.round(layout.size * 2), characterSpacing: twips(layout.letterSpacing * layout.size) };
 
-  const runOf = (r: Run, extra: Record<string, unknown> = {}) => {
+  // Option Grammaire : l'étiquette est écrite en petit, en indice, juste après le mot.
+  const gramRun = (r: Run) => {
+    if (!grammar || r.gi === undefined) return [];
+    const l = grammar.labels[r.gi];
+    if (!l || (grammar.mode === 'clic' && !grammar.revealed.has(r.gi))) return [];
+    const lines = labelText(l, grammar.nature, grammar.fonction);
+    if (!lines.length) return [];
+    return [new TextRun({ font: 'Arial', size: Math.max(12, Math.round(layout.size * 1.1)), subScript: true, bold: true, color: natureColor(l.nature).slice(1), text: ` ${lines.join(' · ')}` })];
+  };
+
+  const runOf = (r: Run, extra: Record<string, unknown> = {}) => [...runOf0(r, extra), ...gramRun(r)];
+  const runOf0 = (r: Run, extra: Record<string, unknown> = {}) => {
     if (r.blank) {
       if (answers) return [new TextRun({ ...base, ...extra, text: r.text, bold: true, underline: {}, color: '1F6F3A' })];
       const line = '_'.repeat(blankWidth(r.text));

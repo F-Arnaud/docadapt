@@ -8,7 +8,7 @@ function apiKey(): string {
   if (!key) {
     throw new HttpError(
       503,
-      "Le service d'IA n'est pas configuré sur le serveur.",
+      "NumAdapt n'est pas encore configuré sur le serveur.",
     );
   }
   return key;
@@ -23,9 +23,9 @@ async function call(path: string, payload: unknown): Promise<any> {
   if (!r.ok) {
     const detail = await r.text().catch(() => '');
     console.error('Mistral', r.status, detail.slice(0, 500));
-    if (r.status === 401) throw new HttpError(502, "Le service d'IA est momentanément indisponible.");
+    if (r.status === 401) throw new HttpError(502, "NumAdapt est momentanément indisponible.");
     if (r.status === 429) throw new HttpError(429, 'Trop de demandes en ce moment, réessayez dans un instant.');
-    throw new HttpError(502, `Le service d'IA a renvoyé une erreur (${r.status}).`);
+    throw new HttpError(502, `NumAdapt a rencontré une erreur (${r.status}), réessayez.`);
   }
   return r.json();
 }
@@ -70,5 +70,5 @@ export async function chatJson(system: string, user: string): Promise<unknown> {
       JSON.stringify(choice?.message?.content ?? out).slice(0, 2000),
     );
   }
-  throw new HttpError(502, "La réponse de l'IA n'était pas lisible, réessayez.");
+  throw new HttpError(502, "NumAdapt n'a pas pu préparer l'adaptation, réessayez.");
 }

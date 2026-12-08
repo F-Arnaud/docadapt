@@ -1,6 +1,6 @@
 // Transforme le texte (et la réponse de l'IA) en fiches prêtes à afficher, imprimer et exporter.
 import type { QcmResult } from '../../shared/types';
-import { block, t, type Block, type Run, type Sheet } from '../lib/sheet';
+import { block, docBlock, t, type Block, type Run, type Sheet } from '../lib/sheet';
 import { findSpans, norm, paragraphs, sentences, type Span } from '../lib/text';
 
 function runsFromSpans(text: string, spans: Span[], style: (tag: string, piece: string) => Partial<Run>): Run[] {
@@ -42,7 +42,7 @@ function blankParagraphs(text: string, words: string[], firstOnly: boolean, firs
       used.push(piece);
       return { blank: true, hint: hintFor(piece, firstLetter) };
     });
-    return block('paragraph', ...runs);
+    return docBlock('paragraph', ...runs);
   });
   return { blocks, used };
 }
@@ -70,7 +70,7 @@ export function buildQcm(title: string, text: string, q: QcmResult, o: QcmSheetO
   const blocks: Block[] = [block('title', t(title))];
   if (o.includeText) {
     blocks.push(block('heading', t('Le texte')));
-    for (const p of paragraphs(text)) blocks.push(block('paragraph', t(p)));
+    for (const p of paragraphs(text)) blocks.push(docBlock('paragraph', t(p)));
   }
   let n = 1;
   if (q.qcm.length) {
@@ -114,7 +114,7 @@ export function buildSpacing(title: string, text: string, o: SpacingOptions): Sh
       const runs: Run[] = [];
       if (o.numberSentences && o.sentencePerLine) runs.push(t(`${n}. `, { bold: true, color }));
       runs.push(t(s, { color }));
-      blocks.push(block('paragraph', ...runs));
+      blocks.push(docBlock('paragraph', ...runs));
     }
     // Ligne vide entre deux paragraphes pour aérer.
     if (o.sentencePerLine) blocks.push(block('paragraph'));

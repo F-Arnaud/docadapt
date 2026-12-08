@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { blankWidth, type Layout, type Run, type Sheet } from '../lib/sheet';
+import { labelText, natureColor, type GrammarView } from '../lib/grammar';
 import { tokenize } from '../lib/text';
 
 interface Props {
@@ -8,6 +9,8 @@ interface Props {
   answers: boolean;
   /** Si fourni, les mots sont cliquables (ajout ou retrait d'un trou, du gras…). */
   onWord?: (word: string) => void;
+  /** Option Grammaire : étiquettes de nature et de fonction sous les mots. */
+  grammar?: GrammarView;
 }
 
 export function layoutStyle(l: Layout): CSSProperties {
@@ -21,7 +24,46 @@ export function layoutStyle(l: Layout): CSSProperties {
   };
 }
 
-function RunView({ r, answers, onWord }: { r: Run; answers: boolean; onWord?: (w: string) => void }) {
+/** Mot avec son étiquette grammaticale dessous (ou cliquable pour l'afficher). */
+function GramWord({ r, g, children }: { r: Run; g: GrammarView; children: ReactNode }) {
+  const label = g.labels[r.gi!];
+  const shown = !!label && (g.mode === 'tous' || g.revealed.has(r.gi!));
+  const lines = label && shown ? labelText(label, g.nature, g.fonction) : [];
+  const title = label ? [label.nature, label.fonction, label.detail].filter(Boolean).join(' · ') : undefined;
+  const content = (
+    <>
+      <span className="gw-word">{children}</span>
+      {lines.length > 0 && (
+        <span className="gw-label" style={{ color: natureColor(label!.nature) }}>
+          {lines.map((l, k) => (
+            <span key={k}>{l}</span>
+          ))}
+        </span>
+      )}
+    </>
+  );
+  if (g.mode === 'clic' && label) {
+    return (
+      <button type="button" className={`gw word-btn ${shown ? 'on' : ''}`} title={title} onClick={() => g.onToggle(r.gi!)}>
+        {content}
+      </button>
+    );
+  }
+  return (
+    <span className="gw" title={title}>
+      {content}
+    </span>
+  );
+}
+
+function RunView({ r, answers, onWord, grammar }: { r: Run; answers: boolean; onWord?: (w: string) => void; grammar?: GrammarView }) {
+  if (grammar && r.gi !== undefined) {
+    return (
+      <GramWord r={r} g={grammar}>
+        <RunView r={r.blank ? r : { ...r, gi: undefined }} answers={answers} onWord={grammar.mode === 'clic' ? undefined : onWord} grammar={r.blank ? undefined : grammar} />
+      </GramWord>
+    );
+  }
   const cls = [r.bold && 'b', (r.highlight || (answers && r.correct)) && 'hl'].filter(Boolean).join(' ') || undefined;
   const style = r.color ? { color: r.color } : undefined;
   if (r.blank) {
@@ -69,10 +111,12 @@ function RunView({ r, answers, onWord }: { r: Run; answers: boolean; onWord?: (w
   );
 }
 
-export function SheetView({ sheet, layout, answers, onWord }: Props) {
-  const runs = (rs: Run[]) => rs.map((r, i) => <RunView key={i} r={r} answers={answers} onWord={onWord} />);
+export function SheetView({ sheet, layout, answers, onWord, grammar }: Props) {
+  // Seuls les blocs qui reprennent le texte du document sont cliquables (pas les consignes ni la boîte à mots).
+  const runs = (rs: Run[], doc?: boolean) =>
+    rs.map((r, i) => <RunView key={i} r={r} answers={answers} onWord={doc ? onWord : undefined} grammar={grammar} />);
   return (
-    <article className="sheet" style={layoutStyle(layout)} lang="fr">
+    <article className={`sheet${grammar ? ' with-grammar' : ''}`} style={layoutStyle(layout)} lang="fr">
       {answers && <p className="corrige-tag">Corrigé</p>}
       {sheet.blocks.map((b, i) => {
         switch (b.kind) {
@@ -114,7 +158,7 @@ export function SheetView({ sheet, layout, answers, onWord }: Props) {
             );
           default:
             return b.runs.length ? (
-              <p key={i}>{runs(b.runs)}</p>
+              <p key={i}>{runs(b.runs, b.doc)}</p>
             ) : (
               <p key={i} className="spacer" aria-hidden>
                 &nbsp;
