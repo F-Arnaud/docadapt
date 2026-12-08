@@ -3,8 +3,8 @@ import type { GrammaireLabel, GrammairePhrase } from '../../shared/types.js';
 /** Petits lots : la réponse doit arriver en quelques secondes. */
 export const MAX_MOTS = 60;
 
-/** Modèle rapide pour l'analyse (réglable avec MISTRAL_GRAMMAR_MODEL). */
-export const GRAMMAIRE_MODEL = () => process.env.MISTRAL_GRAMMAR_MODEL || 'mistral-small-latest';
+/** Modèle pour l'analyse : bon compromis précision / vitesse (réglable avec MISTRAL_GRAMMAR_MODEL). */
+export const GRAMMAIRE_MODEL = () => process.env.MISTRAL_GRAMMAR_MODEL || 'mistral-medium-latest';
 
 export const GRAMMAIRE_SYSTEM = `Tu es un professeur de français qui fait l'analyse grammaticale de phrases selon la terminologie de l'Éducation nationale (école et collège). Tu réponds uniquement avec un objet JSON compact, sans texte autour.`;
 
@@ -22,17 +22,32 @@ export const FONCTIONS: Record<string, string> = {
 };
 const list = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join(', ');
 
-export function buildGrammairePrompt(phrases: GrammairePhrase[]): string {
-  const lignes = phrases.map((p) => p.map((m) => `${m.i}:${m.w}`).join(' ')).join('\n');
-  return `Analyse chaque mot (numéro:mot). Une ligne = une phrase.
-${lignes}
+export function buildGrammairePrompt(phrases: GrammairePhrase[], textes: string[] = []): string {
+  const blocs = phrases
+    .map((p, k) => `Phrase : « ${textes[k]?.trim() || p.map((m) => m.w).join(' ').replace(/ ([,.;:!?»)])/g, '$1').replace(/(['’]) /g, '$1')} »\nMots : ${p.map((m) => `${m.i}:${m.w}`).join(' ')}`)
+    .join('\n\n');
+  return `Fais l'analyse grammaticale de chaque mot numéroté (numéro:mot), en lisant d'abord la phrase entière pour comprendre le sens.
+
+${blocs}
 
 Pour chaque numéro, donne [numéro, nature, fonction, verbe] avec ces codes :
-- nature : ${list(NATURES)}. Pour l', d', qu'… : nature du mot élidé.
-- fonction (seulement pour le noyau d'un groupe qui a une fonction, sinon "") : ${list(FONCTIONS)}.
-- verbe : pour un verbe conjugué, « infinitif, temps » (ex. « manger, présent ») ; sinon "".
-En cas de doute sur une fonction, mets "".
-Format : {"m":[[0,"D","",""],[1,"N","S",""],[2,"V","V","manger, présent"]]}`;
+- nature : ${list(NATURES)}.
+- fonction, seulement pour le mot noyau d'un groupe qui a une fonction (sinon "") : ${list(FONCTIONS)}.
+- verbe : pour un verbe conjugué, « infinitif, temps » (ex. « tenir, passé simple ») ; pour un participe passé, « participe passé de … » ; sinon "".
+
+Règles importantes :
+- Un titre ou un nom commun devant un nom propre (« Maître Corbeau », « Monsieur du Corbeau ») est un nom commun (N), jamais un déterminant.
+- Les mots comme « Hé », « Oh », « Ah », « Hélas », « Bonjour » employés seuls pour interpeller sont des interjections (I).
+- Un participe passé employé sans auxiliaire pour qualifier un nom (« un arbre perché », « Renard, alléché ») est un adjectif (A), fonction EP ou APP, avec « participe passé de … » en verbe.
+- Avec un auxiliaire (« a mangé »), l'auxiliaire est AUX et le participe est V.
+- l', d', qu'… : nature du mot élidé (l' devant un nom = D, l' devant un verbe = P).
+- Les déterminants, prépositions et conjonctions n'ont pas de fonction.
+- Donne une réponse pour CHAQUE numéro, sans en oublier. En cas de doute sur une fonction, mets "".
+
+Exemple : « Maître Corbeau, sur un arbre perché, tenait un fromage. »
+{"m":[[0,"N","S",""],[1,"NP","APP",""],[2,"PREP","",""],[3,"D","",""],[4,"N","CCL",""],[5,"A","EP","participe passé de percher"],[6,"V","V","tenir, imparfait"],[7,"D","",""],[8,"N","COD",""]]}
+
+Format : {"m":[[numéro,"nature","fonction","verbe"], ...]}`;
 }
 
 const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');

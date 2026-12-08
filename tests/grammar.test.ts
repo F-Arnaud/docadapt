@@ -43,5 +43,20 @@ describe('grammaire', () => {
   });
   it('le prompt liste les mots numérotés', () => {
     expect(buildGrammairePrompt(docPhrases('Le chat dort.'))).toContain('0:Le 1:chat 2:dort');
+    expect(buildGrammairePrompt(docPhrases('Le chat dort.'), ['Le chat dort.'])).toContain('Phrase : « Le chat dort. »');
+  });
+});
+
+import { withoutProperNouns } from '../src/lib/text';
+
+describe('texte à trous plus lisible', () => {
+  const FABLE = "Maître Corbeau, sur un arbre perché,\nTenait en son bec un fromage.\nMaître Renard, par l'odeur alléché,\nLui tint à peu près ce langage.";
+  it('retire les noms propres', () => {
+    expect(withoutProperNouns(['Corbeau', 'Maître', 'fromage', 'Tenait'], FABLE)).toEqual(['fromage', 'Tenait']);
+  });
+  it('jamais deux trous de suite', () => {
+    const s = buildTrous('T', FABLE, ['arbre', 'perché', 'fromage', 'bec'], { firstOnly: false, wordBank: false, firstLetter: false });
+    const blanks = s.blocks.flatMap((b) => b.runs).filter((r) => r.blank).map((r) => r.text);
+    expect(blanks).toEqual(['arbre', 'bec', 'fromage']);
   });
 });

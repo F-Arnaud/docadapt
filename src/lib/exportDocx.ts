@@ -52,7 +52,7 @@ export async function exportDocx(sheet: Sheet, layout: Layout, answers: boolean,
   // Option Grammaire : chaque ligne du paragraphe devient un tableau sans bordure,
   // une colonne par mot, l'étiquette centrée sous le mot. Word, LibreOffice et Google Docs
   // affichent tous correctement ce format (contrairement aux indices ou au texte « ruby »).
-  const labelSize = Math.max(14, Math.round(layout.size * 1.1)); // demi-points
+  const labelSize = Math.max(19, Math.round(layout.size * 1.45)); // demi-points : 10 pt pour un texte en 14 pt
   const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const noBorders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
   const gramTables = (b: Block) => {

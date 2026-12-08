@@ -19,6 +19,9 @@ export interface GrammarView {
 /** Un « mot » au sens de la grammaire : les mots et les élisions (l', d', qu'…). */
 const isGramWord = (tk: { text: string; word: boolean }) => tk.word || /['’]$/.test(tk.text);
 
+/** Texte de chaque phrase, retrouvé par le numéro de son premier mot. */
+const sentenceText = new Map<number, string>();
+
 /** Les phrases du document, avec chaque mot numéroté dans l'ordre du texte. */
 export function docPhrases(text: string): GrammairePhrase[] {
   let i = 0;
@@ -26,11 +29,16 @@ export function docPhrases(text: string): GrammairePhrase[] {
   for (const p of paragraphs(text)) {
     for (const s of sentences(p)) {
       const words = tokenize(s).filter(isGramWord).map((tk) => ({ i: i++, w: tk.text }));
-      if (words.length) out.push(words);
+      if (words.length) {
+        sentenceText.set(words[0].i, s);
+        out.push(words);
+      }
     }
   }
   return out;
 }
+
+const withTexts = (c: GrammairePhrase[]) => ({ phrases: c, textes: c.map((p) => sentenceText.get(p[0].i) ?? '') });
 
 /** Regroupe les phrases en lots d'au plus `max` mots (une phrase n'est jamais coupée, sauf si elle est trop longue). */
 export function chunkPhrases(phrases: GrammairePhrase[], max = 150): GrammairePhrase[][] {
@@ -97,7 +105,7 @@ export async function analyze(
       let ok = false;
       for (let attempt = 0; attempt < 2 && !ok; attempt++) {
         try {
-          Object.assign(labels, (await grammaire({ phrases: c })).mots);
+          Object.assign(labels, (await grammaire(withTexts(c))).mots);
           ok = true;
         } catch (e) {
           lastError = e;
@@ -110,6 +118,22 @@ export async function analyze(
     }
   };
   await Promise.all(Array.from({ length: Math.min(6, chunks.length) }, worker));
+  // Second passage pour les mots oubliés : on renvoie seulement les phrases concernées.
+  const missing = kept.filter((p) => p.some((m) => !labels[m.i]));
+  if (missing.length && missing.length <= 30) {
+    const retry = chunkPhrases(missing, 40);
+    await Promise.all(
+      retry.map((c) =>
+        grammaire(withTexts(c))
+          .then((r) => {
+            for (const [k, v] of Object.entries(r.mots)) if (!labels[Number(k)]) labels[Number(k)] = v;
+            cache.set(text, { ...labels });
+            onPartial?.({ ...labels });
+          })
+          .catch(() => {}),
+      ),
+    );
+  }
   if (chunks.length && failed === chunks.length) throw lastError;
   return { labels, truncated, failed };
 }

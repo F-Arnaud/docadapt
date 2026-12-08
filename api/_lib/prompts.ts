@@ -37,10 +37,19 @@ export function buildPrompt(req: AdaptRequest): { system: string; user: string }
   const doc = `Document de l'enseignant :\n"""\n${text}\n"""`;
   switch (req.kind) {
     case 'trous': {
-      const n = int(o.nbMots, 12, 3, 40);
+      const nbMotsTexte = (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
+      // Environ un trou pour 12 mots, sans dépasser le nombre demandé.
+      const n = Math.min(int(o.nbMots, 12, 3, 40), Math.max(3, Math.round(nbMotsTexte / 12)));
       return {
         system: BASE,
-        user: `${doc}\n\nChoisis environ ${n} mots-clés de ce cours à transformer en trous, comme le ferait un professeur pour vérifier que l'élève a retenu l'essentiel : notions essentielles, vocabulaire spécifique de la discipline, noms propres importants, dates clés. Évite les mots outils (articles, pronoms, prépositions, auxiliaires), les mots trop fréquents et les mots qu'on ne peut pas retrouver grâce au sens de la phrase. Chaque mot-clé doit apparaître EXACTEMENT tel quel dans le document (même orthographe, même accord). Préfère des mots simples aux expressions longues (3 mots maximum).\nFormat : {"mots_cles": ["...", "..."]}`,
+        user: `${doc}\n\nChoisis au plus ${n} mots de ce document à transformer en trous, comme le ferait un professeur pour vérifier que l'élève a retenu l'essentiel : notions essentielles, vocabulaire spécifique de la discipline, mots porteurs de sens.
+
+Règles :
+- Un seul mot par trou (pas d'expression), recopié EXACTEMENT tel qu'il apparaît dans le document (même orthographe, même accord).
+- Jamais deux trous qui se suivent : entre deux mots choisis, il doit rester au moins trois mots du texte. Au plus un trou par groupe de mots et par vers ou ligne courte.
+- Pas de noms propres (personnages, lieux, titres comme « Maître Corbeau »), pas de mots outils (articles, pronoms, prépositions, conjonctions, auxiliaires), pas de mots qu'on ne peut pas retrouver grâce au sens de la phrase.
+- Répartis les trous sur tout le texte.
+Format : {"mots_cles": ["...", "..."]}`,
       };
     }
     case 'qcm': {

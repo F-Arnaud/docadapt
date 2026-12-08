@@ -32,6 +32,8 @@ export type GrammairePhrase = { i: number; w: string }[];
 
 export interface GrammaireRequest {
   phrases: GrammairePhrase[];
+  /** Texte de chaque phrase, avec sa ponctuation (contexte pour l'analyse). */
+  textes?: string[];
 }
 
 export interface GrammaireLabel {
