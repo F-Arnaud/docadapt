@@ -60,7 +60,7 @@ Format : {"mots_cles": ["...", "..."]}`,
         system: BASE,
         user: `${doc}
 
-Rédige des questions de compréhension sur ce document pour un élève de ${niveau} ayant un PAP : ${nq} questions à choix multiple puis ${no} questions ouvertes.
+Rédige des questions de compréhension sur ce document pour un élève de ${niveau} ayant un PAP : ${[nq ? `${nq} questions à choix multiple` : '', no ? `${no} questions ouvertes` : ''].filter(Boolean).join(' puis ')}.${!nq ? ' Ne rédige aucun QCM ("qcm": []).' : ''}${!no ? ' Ne rédige aucune question ouverte ("questions": []).' : ''}
 
 Règles de rédaction :
 - Langue adaptée au niveau ${niveau} : ${niveauGuide(niveau)}.
