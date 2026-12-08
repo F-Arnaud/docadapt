@@ -1,4 +1,4 @@
-# DocAdapt
+# NumAdapt
 
 Application web (PWA, utilisable sur ordinateur, tablette et smartphone) pour adapter des documents de cours
 pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles de l'attention…).
@@ -62,16 +62,16 @@ Collez ce code dans votre page (mode HTML de l'éditeur de votre site), en rempl
 <div style="position:relative;width:100%;max-width:1200px;margin:0 auto;">
   <iframe
     src="https://docadapt.vercel.app"
-    title="DocAdapt – adapter les documents des élèves à PAP"
+    title="NumAdapt – adapter les documents des élèves à PAP"
     style="width:100%;height:85vh;min-height:600px;border:0;border-radius:12px;"
     allow="clipboard-write; camera"
     loading="lazy"
   ></iframe>
 </div>
-<p><a href="https://docadapt.vercel.app" target="_blank" rel="noopener">Ouvrir DocAdapt en plein écran</a></p>
+<p><a href="https://docadapt.vercel.app" target="_blank" rel="noopener">Ouvrir NumAdapt en plein écran</a></p>
 ```
 
-L'app autorise l'intégration depuis n'importe quel site (`frame-ancestors *`) et s'adapte à la largeur
+L'app n'accepte d'être intégrée que sur numeduc.fr (page https://numeduc.fr/numadapt) ; pour un autre site, ajouter son adresse à `frame-ancestors` dans `vercel.json`. Elle s'adapte à la largeur
 disponible. Dans un cadre, un lien « Plein écran ↗ » apparaît en haut à droite. Sur smartphone, le plein écran
 est plus confortable.
 

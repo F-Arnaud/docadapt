@@ -43,7 +43,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <button type="button" className="brand" onClick={() => setStep('menu')}>
-          <img src="/icon.svg" alt="" width={32} height={32} /> DocAdapt
+          <img src="/icon.svg" alt="" width={32} height={32} /> NumAdapt
         </button>
         <nav className="crumbs" aria-label="Étapes">
           <span className={step === 'menu' ? 'on' : ''}>1. Adaptation</span>
