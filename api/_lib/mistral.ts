@@ -1,4 +1,5 @@
 import { HttpError } from './http.js';
+import { messageText, parseModelJson } from './json.js';
 
 const BASE = 'https://api.mistral.ai/v1';
 
@@ -40,21 +41,34 @@ export async function ocr(dataUrl: string): Promise<string> {
   return pages.map((p) => p.markdown ?? '').join('\n\n');
 }
 
-/** Appel du modèle de langage en mode JSON. */
+/** Appel du modèle de langage en mode JSON, avec un second essai si la réponse est illisible. */
 export async function chatJson(system: string, user: string): Promise<unknown> {
-  const out = await call('/chat/completions', {
-    model: process.env.MISTRAL_MODEL || 'mistral-large-latest',
-    temperature: 0.3,
-    response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: system },
-      { role: 'user', content: user },
-    ],
-  });
-  const content: string = out.choices?.[0]?.message?.content ?? '';
-  try {
-    return JSON.parse(content);
-  } catch {
-    throw new HttpError(502, "La réponse de l'IA n'était pas lisible, réessayez.");
+  const model = process.env.MISTRAL_MODEL || 'mistral-large-latest';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const out = await call('/chat/completions', {
+      model,
+      temperature: attempt === 1 ? 0.3 : 0.1,
+      max_tokens: 8000,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: system },
+        {
+          role: 'user',
+          content:
+            attempt === 1
+              ? user
+              : `${user}\n\nIMPORTANT : réponds uniquement avec l'objet JSON, sans bloc de code, sans commentaire, et en restant bref pour ne pas être coupé.`,
+        },
+      ],
+    });
+    const choice = out.choices?.[0];
+    const text = messageText(choice?.message?.content);
+    const parsed = parseModelJson(text);
+    if (parsed) return parsed;
+    console.error(
+      `Réponse illisible de ${model} (essai ${attempt}, fin : ${choice?.finish_reason}) :`,
+      JSON.stringify(choice?.message?.content ?? out).slice(0, 2000),
+    );
   }
+  throw new HttpError(502, "La réponse de l'IA n'était pas lisible, réessayez.");
 }
