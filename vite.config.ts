@@ -52,8 +52,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg'],
         manifest: {
-          name: 'DocAdapt – adapter les documents pour les élèves à PAP',
-          short_name: 'DocAdapt',
+          name: 'NumAdapt – adapter les documents pour les élèves à PAP',
+          short_name: 'NumAdapt',
           description: 'Textes à trous, dictées, QCM, mise en évidence et mise en page adaptée.',
           lang: 'fr',
           start_url: '/',
