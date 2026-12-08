@@ -92,11 +92,14 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
   const runAnalysis = () => {
     setGStatus('busy');
     setGError('');
-    analyze(doc.text, (d, total) => setGProgress(total > 1 ? `${d}/${total}` : ''))
+    analyze(doc.text, (d, total) => setGProgress(total > 1 ? `${d}/${total}` : ''), setLabels)
       .then((r) => {
         setLabels(r.labels);
         setGTruncated(r.truncated);
-        setGStatus('ready');
+        if (r.failed) {
+          setGError('Une partie du texte n’a pas pu être analysée.');
+          setGStatus('error');
+        } else setGStatus('ready');
       })
       .catch((e) => {
         setGError(e instanceof Error ? e.message : String(e));

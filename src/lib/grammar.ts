@@ -54,11 +54,26 @@ export function chunkPhrases(phrases: GrammairePhrase[], max = 150): GrammairePh
   return chunks;
 }
 
-export const MAX_WORDS = 2500;
+export const MAX_WORDS = 1500;
+/** Résultats déjà obtenus, par texte (y compris partiels, pour ne relancer que ce qui manque). */
 const cache = new Map<string, Labels>();
 
-/** Analyse tout le document (par lots, en parallèle), avec un cache par texte. */
-export async function analyze(text: string, onProgress?: (done: number, total: number) => void): Promise<{ labels: Labels; truncated: boolean }> {
+export interface AnalyzeResult {
+  labels: Labels;
+  truncated: boolean;
+  /** Nombre de lots qui n'ont pas pu être analysés. */
+  failed: number;
+}
+
+/**
+ * Analyse le document par petits lots envoyés en parallèle ; `onPartial` reçoit les étiquettes
+ * au fur et à mesure pour les afficher sans attendre la fin. Chaque lot est réessayé une fois.
+ */
+export async function analyze(
+  text: string,
+  onProgress?: (done: number, total: number) => void,
+  onPartial?: (labels: Labels) => void,
+): Promise<AnalyzeResult> {
   const all = docPhrases(text);
   let count = 0;
   const kept: GrammairePhrase[] = [];
@@ -68,29 +83,35 @@ export async function analyze(text: string, onProgress?: (done: number, total: n
     count += p.length;
   }
   const truncated = kept.length < all.length;
-  const hit = cache.get(text);
-  if (hit) return { labels: hit, truncated };
-  const chunks = chunkPhrases(kept);
-  const labels: Labels = {};
+  const labels: Labels = { ...(cache.get(text) ?? {}) };
+  const chunks = chunkPhrases(kept, 40).filter((c) => c.flat().some((m) => !labels[m.i]));
   let done = 0;
   let failed = 0;
   onProgress?.(0, chunks.length);
+  if (chunks.length) onPartial?.({ ...labels });
   const queue = [...chunks];
+  let lastError: unknown;
   const worker = async () => {
     while (queue.length) {
       const c = queue.shift()!;
-      try {
-        Object.assign(labels, (await grammaire({ phrases: c })).mots);
-      } catch (e) {
-        failed++;
-        if (failed === chunks.length) throw e;
+      let ok = false;
+      for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+        try {
+          Object.assign(labels, (await grammaire({ phrases: c })).mots);
+          ok = true;
+        } catch (e) {
+          lastError = e;
+        }
       }
+      if (!ok) failed++;
+      cache.set(text, { ...labels });
+      onPartial?.({ ...labels });
       onProgress?.(++done, chunks.length);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, worker));
-  if (!failed) cache.set(text, labels);
-  return { labels, truncated };
+  await Promise.all(Array.from({ length: Math.min(6, chunks.length) }, worker));
+  if (chunks.length && failed === chunks.length) throw lastError;
+  return { labels, truncated, failed };
 }
 
 /**

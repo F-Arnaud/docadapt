@@ -42,13 +42,20 @@ export async function ocr(dataUrl: string): Promise<string> {
 }
 
 /** Appel du modèle de langage en mode JSON, avec un second essai si la réponse est illisible. */
-export async function chatJson(system: string, user: string): Promise<unknown> {
-  const model = process.env.MISTRAL_MODEL || 'mistral-large-latest';
-  for (let attempt = 1; attempt <= 2; attempt++) {
+export interface ChatOptions {
+  model?: string;
+  maxTokens?: number;
+  attempts?: number;
+}
+
+export async function chatJson(system: string, user: string, opts: ChatOptions = {}): Promise<unknown> {
+  const model = opts.model || process.env.MISTRAL_MODEL || 'mistral-large-latest';
+  const attempts = opts.attempts ?? 2;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     const out = await call('/chat/completions', {
       model,
       temperature: attempt === 1 ? 0.3 : 0.1,
-      max_tokens: 8000,
+      max_tokens: opts.maxTokens ?? 8000,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: system },
