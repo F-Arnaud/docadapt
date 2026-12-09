@@ -62,10 +62,9 @@ export interface TrousOptions {
 
 export function buildTrous(title: string, text: string, keywords: string[], o: TrousOptions): Sheet {
   const { blocks, used } = blankParagraphs(text, keywords, o.firstOnly, o.firstLetter);
-  const consigne = block('paragraph', t('Consigne : ', { bold: true }), t(o.wordBank ? 'complète le texte avec les mots de la boîte à mots.' : 'complète le texte avec les mots qui manquent.'));
   return {
     title,
-    blocks: [block('title', t(title)), consigne, ...(o.wordBank && used.length ? [wordBank(used)] : []), ...blocks],
+    blocks: [block('title', t(title)), ...(o.wordBank && used.length ? [wordBank(used)] : []), ...blocks],
   };
 }
 
@@ -82,7 +81,6 @@ export function buildQcm(title: string, text: string, q: QcmResult, o: QcmSheetO
   let n = 1;
   if (q.qcm.length) {
     blocks.push(block('heading', t('Questions à choix multiple')));
-    blocks.push(block('paragraph', t('Consigne : ', { bold: true }), t('coche la bonne réponse.')));
     for (const item of q.qcm) {
       blocks.push(block('item', t(`${n++}. `, { bold: true }), t(item.question, { bold: true })));
       item.choix.forEach((c, i) => {
@@ -93,7 +91,6 @@ export function buildQcm(title: string, text: string, q: QcmResult, o: QcmSheetO
   }
   if (q.questions.length) {
     blocks.push(block('heading', t('Questions de compréhension')));
-    blocks.push(block('paragraph', t('Consigne : ', { bold: true }), t('réponds par une phrase.')));
     for (const item of q.questions) {
       blocks.push(block('item', t(`${n++}. `, { bold: true }), t(item.question, { bold: true })));
       blocks.push(block('answer-lines', t(item.reponse)));
