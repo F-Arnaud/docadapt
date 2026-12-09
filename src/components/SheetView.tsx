@@ -112,7 +112,7 @@ function RunView({ r, answers, onWord, grammar }: { r: Run; answers: boolean; on
 }
 
 export function SheetView({ sheet, layout, answers, onWord, grammar }: Props) {
-  // Seuls les blocs qui reprennent le texte du document sont cliquables (pas les consignes ni la boîte à mots).
+  // Seuls les blocs qui reprennent le texte du document sont cliquables (pas la boîte à mots).
   const runs = (rs: Run[], doc?: boolean) =>
     rs.map((r, i) => <RunView key={i} r={r} answers={answers} onWord={doc ? onWord : undefined} grammar={grammar} />);
   return (
