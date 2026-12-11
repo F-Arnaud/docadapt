@@ -129,6 +129,14 @@ export default function App() {
           </>
         )}
       </main>
+
+      <footer className="site-footer">
+        Une application créée par{' '}
+        <a href="https://numeduc.fr" target="_blank" rel="noopener">
+          NumEduc<span className="sr-only"> (numeduc.fr, nouvel onglet)</span>
+        </a>
+        , accompagnement et formation au numérique à Verdun.
+      </footer>
     </div>
   );
 }
