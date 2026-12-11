@@ -147,11 +147,16 @@ details.panel summary { cursor: pointer; font-weight: 600; }
   .toolbar button { flex: 1 1 auto; }
 }
 
+/* Pied de page : lien vers numeduc.fr */
+.site-footer { max-width: 1200px; margin: 0 auto; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); text-align: center; color: var(--muted); font-size: 0.85rem; }
+.site-footer a { color: var(--blue); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* Impression : seule la fiche est imprimée */
 @media print {
   @page { margin: 15mm; }
   body, :root { background: #fff; }
-  .topbar, .options, .toolbar, .result-head, .status, .error, .settings { display: none !important; }
+  .topbar, .options, .toolbar, .result-head, .status, .error, .settings, .site-footer { display: none !important; }
   main { padding: 0; max-width: none; }
   .workspace { display: block; }
   .sheet-wrap { box-shadow: none; border-radius: 0; overflow: visible; }
