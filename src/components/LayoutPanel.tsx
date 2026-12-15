@@ -1,3 +1,4 @@
+import { Aide } from './Aide';
 import { DEFAULT_LAYOUT, FONTS, type Layout } from '../lib/sheet';
 
 interface Props {
@@ -21,7 +22,12 @@ export function LayoutPanel({ layout, onChange, open }: Props) {
   const set = (patch: Partial<Layout>) => onChange({ ...layout, ...patch });
   return (
     <details className="panel" open={open}>
-      <summary>Mise en forme (police, taille, interlignage)</summary>
+      <summary>
+        Mise en forme (police, taille, interlignage){' '}
+        <Aide titre="Mise en forme">
+          Réglez la police, la taille et les espacements pour faciliter la lecture. Les polices Lexend et OpenDyslexic aident souvent les élèves dyslexiques. Vos réglages sont gardés sur cet appareil.
+        </Aide>
+      </summary>
       <label className="field">
         <span>Police</span>
         <select value={layout.font} onChange={(e) => set({ font: e.target.value })}>

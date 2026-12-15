@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { QcmResult, TrousResult } from '../../shared/types';
 import { DEFAULT_GRAMMAR, GrammarPanel, type GrammarSettings } from '../components/GrammarPanel';
+import { Aide } from '../components/Aide';
 import { LayoutPanel } from '../components/LayoutPanel';
 import { analyze, annotateSheet, type GrammarView, type Labels } from '../lib/grammar';
 import { SheetView } from '../components/SheetView';
@@ -185,7 +186,12 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
       <aside className="options">
         {id === 'trous' && (
           <div className="panel">
-            <h3>Réglages du texte à trous</h3>
+            <div className="titre-ligne">
+              <h3>Réglages du texte à trous</h3>
+              <Aide titre="Texte à trous">
+                NumAdapt propose des mots-clés qui deviennent des trous. « Nouvelle proposition » en choisit d’autres, « Choix rapide » fait un choix simple et immédiat. Ensuite, touchez un mot de la fiche pour en faire un trou, ou touchez un trou pour le retirer.
+              </Aide>
+            </div>
             <Num label="Nombre de mots-clés" value={nbMots} min={3} max={40} onChange={setNbMots} />
             <div className="row wrap">
               <button type="button" className="primary" disabled={busy} onClick={generate}>
@@ -204,7 +210,12 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
 
         {id === 'qcm' && (
           <div className="panel">
-            <h3>Réglages des questions</h3>
+            <div className="titre-ligne">
+              <h3>Réglages des questions</h3>
+              <Aide titre="Questions">
+                Choisissez le niveau de l’élève et le nombre de questions, puis cliquez sur « Nouvelles questions » pour mettre la fiche à jour. Le corrigé est dans l’onglet « Corrigé » au-dessus de la fiche.
+              </Aide>
+            </div>
             <Niveau value={niveau} onChange={setNiveau} />
             <Num label="Questions à choix multiple" value={qcmOpt.nbQcm} min={0} max={15} onChange={(nbQcm) => setQcmOpt({ ...qcmOpt, nbQcm })} />
             <Num label="Questions ouvertes" value={qcmOpt.nbQuestions} min={0} max={10} onChange={(nbQuestions) => setQcmOpt({ ...qcmOpt, nbQuestions })} />
@@ -217,7 +228,12 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
 
         {id === 'aeration' && (
           <div className="panel">
-            <h3>Écouter le texte</h3>
+            <div className="titre-ligne">
+              <h3>Écouter le texte</h3>
+              <Aide titre="Écouter">
+                « Tout lire » lit le texte en entier. Les flèches lisent la phrase précédente ou suivante. Baissez la vitesse si l’élève a besoin de plus de temps. La voix dépend de l’appareil utilisé.
+              </Aide>
+            </div>
             {speechSupported() ? <Player text={doc.text} /> : <p className="hint">La lecture à voix haute n’est pas disponible sur ce navigateur.</p>}
             <h4>Mise en page</h4>
             <Check label="Une phrase par ligne" checked={spaceOpt.sentencePerLine} onChange={(sentencePerLine) => setSpaceOpt({ ...spaceOpt, sentencePerLine })} />
@@ -243,6 +259,7 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
       <section className="result">
         <div className="toolbar">
           {adaptation.hasAnswers && (
+            <>
             <div className="segmented" role="group" aria-label="Version">
               <button type="button" aria-pressed={!answers} onClick={() => setAnswers(false)}>
                 Version élève
@@ -251,6 +268,10 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
                 Corrigé
               </button>
             </div>
+            <Aide titre="Version élève et corrigé">
+              « Version élève » montre la fiche à donner à l’élève. « Corrigé » affiche les réponses : imprimez-le séparément pour vous.
+            </Aide>
+            </>
           )}
           <span className="grow" />
           <button type="button" disabled={!sheet} onClick={() => window.print()}>
@@ -259,6 +280,9 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
           <button type="button" disabled={!sheet} onClick={exportWord}>
             📝 Word
           </button>
+          <Aide titre="Imprimer ou enregistrer">
+            « Imprimer / PDF » ouvre l’impression : choisissez une imprimante, ou « Enregistrer au format PDF ». « Word » télécharge la fiche pour la modifier dans un traitement de texte. Seule la fiche est imprimée, pas les réglages.
+          </Aide>
         </div>
         {busy && (
           <p className="status busy" role="status">

@@ -18,8 +18,11 @@ body { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 img { display: block; }
 
-.app { min-height: 100vh; }
-main { max-width: 1200px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
+.app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+/* Plein écran : l'appli occupe toute la largeur de la fenêtre */
+main { flex: 1; width: 100%; padding: 20px clamp(12px, 2.5vw, 32px) calc(32px + env(safe-area-inset-bottom)); }
+.step-menu main > *, .step-doc main > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .grow { flex: 1; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row.wrap { flex-wrap: wrap; }
@@ -36,6 +39,10 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px 16px calc(32px + env(saf
 .brand { display: flex; align-items: center; gap: 8px; border: 0; background: none; font-weight: 700; font-size: 1.15rem; color: var(--blue); cursor: pointer; padding: 4px; }
 .crumbs { display: flex; gap: 12px; color: var(--muted); font-size: 0.9rem; }
 .crumbs .on { color: var(--blue); font-weight: 700; }
+.back-site { color: var(--blue); font-weight: 600; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; white-space: nowrap; font-size: 0.9rem; }
+.back-site:hover { border-color: var(--blue); background: #eef4fa; }
+.tool { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 14px; min-height: 40px; font-weight: 600; color: var(--blue); }
+.tool[aria-pressed='true'] { background: #e6eef7; border-color: var(--blue); }
 .icon { border: 0; background: none; font-size: 1.3rem; cursor: pointer; padding: 6px; }
 .settings { max-width: 1200px; margin: 12px auto 0; }
 
@@ -58,7 +65,8 @@ button.link, a.link { border: 0; background: none; color: var(--blue); text-deco
   padding: 18px; border-radius: var(--radius); background: #fff; border: 2px solid transparent; box-shadow: 0 1px 3px rgba(0,0,0,.08);
 }
 .card:hover { border-color: var(--blue) !important; }
-.card-icon { font-size: 2rem; }
+.card-icon { font-size: 2.4rem; }
+.cards .card { min-height: 150px; padding: 22px; }
 .card-name { font-weight: 700; font-size: 1.15rem; color: var(--blue); }
 .card-desc { color: var(--muted); }
 .badge { position: absolute; top: 12px; right: 12px; font-size: 0.75rem; background: #e6eef7; color: var(--blue); border-radius: 999px; padding: 2px 8px; font-weight: 600; }
@@ -97,7 +105,8 @@ details.panel summary { cursor: pointer; font-weight: 600; }
 /* Espace de travail */
 .result-head { flex-wrap: wrap; margin-bottom: 8px; }
 .result-head .page-title { margin: 0; }
-.workspace { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+.workspace { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+.result .sheet-wrap { max-width: 1000px; margin: 0 auto; }
 .options { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow: auto; }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -135,6 +144,8 @@ details.panel summary { cursor: pointer; font-weight: 600; }
   .workspace { grid-template-columns: 1fr; }
   .options { position: static; max-height: none; }
   .crumbs { display: none; }
+  .tool-label, .back-label { display: none; }
+  .tool { padding: 6px 12px; }
   .sheet { padding: 18px 16px; }
 }
 @media (max-width: 480px) {
@@ -151,7 +162,7 @@ details.panel summary { cursor: pointer; font-weight: 600; }
 @media print {
   @page { margin: 15mm; }
   body, :root { background: #fff; }
-  .topbar, .options, .toolbar, .result-head, .status, .error, .settings { display: none !important; }
+  .topbar, .options, .guide, .aide-bulle, .toolbar, .result-head, .status, .error, .settings { display: none !important; }
   main { padding: 0; max-width: none; }
   .workspace { display: block; }
   .sheet-wrap { box-shadow: none; border-radius: 0; overflow: visible; }
@@ -176,4 +187,24 @@ details.panel summary { cursor: pointer; font-weight: 600; }
   .sheet .gw-label { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet button.gw:not(.on) .gw-word { border-bottom: 0; }
   .grammar-legend-print { display: block !important; }
+}
+
+/* Guide de démarrage et bulles d'aide (même principe que PictoEduc) */
+.guide { background: #fff; border: 2px solid var(--blue); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(47,93,138,.12); }
+.guide h2 { margin: 0 0 8px; font-size: 1.15rem; color: var(--blue); }
+.guide ol { margin: 0 0 8px; padding-left: 1.4em; line-height: 1.7; }
+.aide-exemple { display: inline-flex; align-items: center; justify-content: center; width: 1.4em; height: 1.4em; border-radius: 50%; border: 2px solid var(--blue); color: var(--blue); font-weight: 800; font-size: 0.85em; }
+.titre-ligne { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.titre-ligne.center { justify-content: center; }
+.titre-ligne .page-title, .titre-ligne h3 { margin: 0; }
+main > .titre-ligne { margin-top: 8px; }
+.titre-ligne + .cards, main > .titre-ligne { margin-bottom: 16px; }
+.panel .titre-ligne h3 { margin: 0; }
+.aide-bulle { position: relative; display: inline-flex; vertical-align: middle; }
+button.aide-bouton { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; border: 2px solid var(--blue); background: #fff; color: var(--blue); font-weight: 800; font-size: 0.95rem; line-height: 1; }
+button.aide-bouton:hover:not(:disabled), button.aide-bouton[aria-expanded='true'] { background: var(--blue); color: #fff; }
+.aide-texte { position: fixed; z-index: 30; width: min(22rem, calc(100vw - 24px)); padding: 12px 14px; border-radius: 12px; background: #fff; color: var(--text); border: 2px solid var(--blue); box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 0.95rem; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; }
+.aide-texte[hidden] { display: none; }
+@media (max-width: 480px) {
+  .aide-texte { left: 12px !important; right: 12px; top: auto !important; bottom: calc(16px + env(safe-area-inset-bottom)); width: auto; }
 }

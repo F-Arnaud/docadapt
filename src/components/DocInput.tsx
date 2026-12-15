@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Aide } from './Aide';
 import { cleanText, importFile } from '../lib/importFile';
 
 export interface Doc {
@@ -58,7 +59,12 @@ export function DocInput({ doc, onChange }: Props) {
           handle(e.dataTransfer.files[0]);
         }}
       >
-        <p>Glissez un fichier ici, ou :</p>
+        <p className="titre-ligne center">
+          Glissez un fichier ici, ou :
+          <Aide titre="Importer">
+            « Choisir un fichier » accepte Word, PDF et texte. « Prendre en photo » utilise l’appareil photo de la tablette ou du téléphone : cadrez bien la page, à plat et sans reflet.
+          </Aide>
+        </p>
         <div className="row wrap">
           <button type="button" className="primary" onClick={() => fileRef.current?.click()}>
             📄 Choisir un fichier
@@ -104,10 +110,15 @@ export function DocInput({ doc, onChange }: Props) {
         <span>Titre de la fiche</span>
         <input type="text" value={doc.title} placeholder="Ex. : La photosynthèse" onChange={(e) => onChange({ ...doc, title: e.target.value })} />
       </label>
-      <label className="field">
-        <span>Texte du document (vous pouvez aussi le coller ici)</span>
-        <textarea rows={10} value={doc.text} placeholder="Collez ou importez le texte du cours, de l'exercice…" onChange={(e) => onChange({ ...doc, text: e.target.value })} />
-      </label>
+      <div className="field">
+        <span className="titre-ligne">
+          <label htmlFor="doc-texte">Texte du document (vous pouvez aussi le coller ici)</label>
+          <Aide titre="Texte du document">
+            C’est ce texte qui sera adapté. Après une photo ou un PDF, relisez-le : corrigez les mots mal lus et supprimez ce qui ne doit pas apparaître (numéros de page, en-têtes…).
+          </Aide>
+        </span>
+        <textarea id="doc-texte" rows={10} value={doc.text} placeholder="Collez ou importez le texte du cours, de l'exercice…" onChange={(e) => onChange({ ...doc, text: e.target.value })} />
+      </div>
     </section>
   );
 }
