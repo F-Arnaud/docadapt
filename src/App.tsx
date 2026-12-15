@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ADAPTATIONS, type AdaptationId } from './adaptations/catalog';
 import { Workspace } from './adaptations/Workspace';
+import { Aide, AideVisible } from './components/Aide';
 import { DocInput, type Doc } from './components/DocInput';
 import { DEFAULT_LAYOUT, type Layout } from './lib/sheet';
 
@@ -23,6 +24,8 @@ const inIframe = (() => {
   }
 })();
 
+const fsSupported = typeof document !== 'undefined' && !!document.fullscreenEnabled;
+
 export default function App() {
   const [step, setStep] = useState<Step>('menu');
   const [choice, setChoice] = useState<AdaptationId | null>(null);
@@ -33,32 +36,89 @@ export default function App() {
   useEffect(() => { localStorage.setItem('docadapt.doc', JSON.stringify(doc)); }, [doc]);
   useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
+  // Bulles d'aide : affichées par défaut, masquables et réactivables (mémorisé sur l'appareil).
+  const [aide, setAide] = useState(() => localStorage.getItem('docadapt.aide') !== 'non');
+  const [guideFerme, setGuideFerme] = useState(() => localStorage.getItem('docadapt.guide') === 'ferme');
+  useEffect(() => { localStorage.setItem('docadapt.aide', aide ? 'oui' : 'non'); }, [aide]);
+  useEffect(() => { localStorage.setItem('docadapt.guide', guideFerme ? 'ferme' : 'ouvert'); }, [guideFerme]);
+  const basculerAide = () => {
+    if (!aide) setGuideFerme(false);
+    setAide(!aide);
+  };
+
+  // Plein écran du navigateur (il faut un geste de l'utilisateur : bouton dans la barre du haut).
+  const [fs, setFs] = useState(false);
+  useEffect(() => {
+    const maj = () => setFs(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', maj);
+    return () => document.removeEventListener('fullscreenchange', maj);
+  }, []);
+  const basculerFs = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
+  };
+
   const adaptation = ADAPTATIONS.find((a) => a.id === choice);
   const ready = doc.text.trim().length >= 20;
 
   return (
-    <div className="app">
+    <AideVisible.Provider value={aide}>
+    <div className={`app step-${step}`}>
       <header className="topbar">
+        {!inIframe && (
+          <a className="back-site" href="https://numeduc.fr/">
+            ← <span className="back-label">numeduc.fr</span>
+            <span className="visually-hidden"> : retour au site</span>
+          </a>
+        )}
         <button type="button" className="brand" onClick={() => setStep('menu')}>
           <img src="/icon.svg" alt="" width={32} height={32} /> NumAdapt
         </button>
         <nav className="crumbs" aria-label="Étapes">
-          <span className={step === 'menu' ? 'on' : ''}>1. Adaptation</span>
-          <span className={step === 'doc' ? 'on' : ''}>2. Document</span>
-          <span className={step === 'result' ? 'on' : ''}>3. Résultat</span>
+          <span className={step === 'menu' ? 'on' : ''} aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>
+          <span className={step === 'doc' ? 'on' : ''} aria-current={step === 'doc' ? 'step' : undefined}>2. Document</span>
+          <span className={step === 'result' ? 'on' : ''} aria-current={step === 'result' ? 'step' : undefined}>3. Résultat</span>
         </nav>
         <span className="grow" />
-        {inIframe && (
-          <a className="link small" href={window.location.href} target="_blank" rel="noopener">
-            Plein écran ↗
-          </a>
+        <button type="button" className="tool" aria-pressed={aide} onClick={basculerAide} title={aide ? 'Masquer les bulles d’aide' : 'Afficher les bulles d’aide'}>
+          <span aria-hidden>?</span> <span className="tool-label">Aide</span>
+        </button>
+        {fsSupported ? (
+          <button type="button" className="tool" aria-pressed={fs} onClick={basculerFs}>
+            <span aria-hidden>{fs ? '🗗' : '⛶'}</span> <span className="tool-label">{fs ? 'Quitter le plein écran' : 'Plein écran'}</span>
+          </button>
+        ) : (
+          inIframe && (
+            <a className="link small" href={window.location.href} target="_blank" rel="noopener">
+              Plein écran ↗
+            </a>
+          )
         )}
       </header>
 
       <main>
         {step === 'menu' && (
           <>
-            <h1 className="page-title">Quelle adaptation voulez-vous faire ?</h1>
+            {aide && !guideFerme && (
+              <section className="guide" aria-labelledby="guide-titre">
+                <h2 id="guide-titre">Comment ça marche ?</h2>
+                <ol>
+                  <li><strong>Choisissez l’adaptation</strong> ci-dessous.</li>
+                  <li><strong>Ajoutez le document</strong> : un fichier Word ou PDF, une photo de la page, ou le texte collé.</li>
+                  <li><strong>Relisez la fiche</strong>, ajustez-la, puis imprimez-la ou enregistrez-la.</li>
+                </ol>
+                <p className="hint">Les boutons <span className="aide-exemple" aria-hidden>?</span> expliquent chaque réglage. Le bouton « Aide » en haut les masque ou les réaffiche. N’envoyez pas de document contenant le nom d’un élève.</p>
+                <button type="button" className="primary" onClick={() => setGuideFerme(true)}>
+                  J’ai compris
+                </button>
+              </section>
+            )}
+            <div className="titre-ligne">
+              <h1 className="page-title">Quelle adaptation voulez-vous faire ?</h1>
+              <Aide titre="Choisir l’adaptation">
+                Touchez une carte pour commencer. Vous pourrez changer d’adaptation plus tard sans perdre votre document.
+              </Aide>
+            </div>
             <div className="cards">
               {ADAPTATIONS.map((a) => (
                 <button
@@ -83,9 +143,14 @@ export default function App() {
 
         {step === 'doc' && adaptation && (
           <>
-            <h1 className="page-title">
-              {adaptation.icon} {adaptation.name} : votre document
-            </h1>
+            <div className="titre-ligne">
+              <h1 className="page-title">
+                {adaptation.icon} {adaptation.name} : votre document
+              </h1>
+              <Aide titre="Ajouter le document">
+                Importez un fichier ou prenez la page en photo : le texte apparaît dans la grande zone. Relisez-le et corrigez les erreurs de lecture avant de cliquer sur « Adapter ».
+              </Aide>
+            </div>
             <DocInput doc={doc} onChange={setDoc} />
             <div className="row actions">
               <button type="button" onClick={() => setStep('menu')}>
@@ -97,6 +162,7 @@ export default function App() {
                 </button>
               )}
               <span className="grow" />
+              {!ready && <span className="hint">Ajoutez un texte d’au moins 20 caractères.</span>}
               <button type="button" className="primary big" disabled={!ready} onClick={() => setStep('result')}>
                 Adapter →
               </button>
@@ -113,6 +179,9 @@ export default function App() {
               <h1 className="page-title">
                 {adaptation.icon} {adaptation.name}
               </h1>
+              <Aide titre="Le résultat">
+                À gauche, les réglages ; à droite, la fiche. Relisez toujours la fiche avant de la donner à l’élève : vous pouvez la retoucher, puis l’imprimer ou l’exporter en Word.
+              </Aide>
               <span className="grow" />
               <label className="field inline switcher">
                 <span>Autre adaptation</span>
@@ -130,5 +199,6 @@ export default function App() {
         )}
       </main>
     </div>
+    </AideVisible.Provider>
   );
 }

@@ -1,3 +1,4 @@
+import { Aide } from './Aide';
 import { LEGENDE } from '../lib/grammar';
 
 export interface GrammarSettings {
@@ -24,7 +25,12 @@ export function GrammarPanel({ settings: g, onChange, status, progress, error, t
   const set = (patch: Partial<GrammarSettings>) => onChange({ ...g, ...patch });
   return (
     <details className="panel" open={g.enabled}>
-      <summary>Grammaire : nature et fonction des mots</summary>
+      <summary>
+        Grammaire : nature et fonction des mots{' '}
+        <Aide titre="Grammaire">
+          Affiche sous chaque mot sa nature (nom, verbe…) et, si vous le voulez, sa fonction (sujet, COD…). En mode « au clic », l’élève touche un mot pour voir son étiquette. Vérifiez l’analyse avant de la donner.
+        </Aide>
+      </summary>
       <label className="check">
         <input type="checkbox" checked={g.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Activer l’analyse grammaticale
       </label>
