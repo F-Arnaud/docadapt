@@ -64,36 +64,41 @@ export default function App() {
   return (
     <AideVisible.Provider value={aide}>
     <div className={`app step-${step}`}>
-      <header className="topbar">
-        {!inIframe && (
-          <a className="back-site" href="https://numeduc.fr/">
-            ← <span className="back-label">numeduc.fr</span>
-            <span className="visually-hidden"> : retour au site</span>
-          </a>
-        )}
-        <button type="button" className="brand" onClick={() => setStep('menu')}>
-          <img src="/icon.svg" alt="" width={32} height={32} /> NumAdapt
-        </button>
-        <nav className="crumbs" aria-label="Étapes">
-          <span className={step === 'menu' ? 'on' : ''} aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>
-          <span className={step === 'doc' ? 'on' : ''} aria-current={step === 'doc' ? 'step' : undefined}>2. Document</span>
-          <span className={step === 'result' ? 'on' : ''} aria-current={step === 'result' ? 'step' : undefined}>3. Résultat</span>
-        </nav>
-        <span className="grow" />
-        <button type="button" className="tool" aria-pressed={aide} onClick={basculerAide} title={aide ? 'Masquer les bulles d’aide' : 'Afficher les bulles d’aide'}>
-          <span aria-hidden>?</span> <span className="tool-label">Aide</span>
-        </button>
-        {fsSupported ? (
-          <button type="button" className="tool" aria-pressed={fs} onClick={basculerFs}>
-            <span aria-hidden>{fs ? '🗗' : '⛶'}</span> <span className="tool-label">{fs ? 'Quitter le plein écran' : 'Plein écran'}</span>
-          </button>
-        ) : (
-          inIframe && (
-            <a className="link small" href={window.location.href} target="_blank" rel="noopener">
-              Plein écran ↗
+      <header className="site-header">
+        <div className="topbar">
+          {!inIframe && (
+            <a className="back-site" href="https://numeduc.fr/">
+              ← <span className="back-label">numeduc.fr</span>
+              <span className="visually-hidden"> : retour au site</span>
             </a>
-          )
-        )}
+          )}
+          <button type="button" className="brand" onClick={() => setStep('menu')}>
+            <img src="/icon.svg" alt="" width={40} height={40} />
+            <span className="brand-name">Num<span className="brand-adapt">Adapt</span></span>
+          </button>
+          <span className="grow" />
+          <button type="button" className="tool" aria-pressed={aide} onClick={basculerAide} title={aide ? 'Masquer les bulles d’aide' : 'Afficher les bulles d’aide'}>
+            <span aria-hidden>?</span> <span className="tool-label">Aide</span>
+          </button>
+          {fsSupported ? (
+            <button type="button" className="tool" aria-pressed={fs} onClick={basculerFs}>
+              <span aria-hidden>{fs ? '🗗' : '⛶'}</span> <span className="tool-label">{fs ? 'Quitter le plein écran' : 'Plein écran'}</span>
+            </button>
+          ) : (
+            inIframe && (
+              <a className="tool" href={window.location.href} target="_blank" rel="noopener">
+                Plein écran ↗
+              </a>
+            )
+          )}
+        </div>
+        <nav className="step-nav" aria-label="Étapes">
+          <div className="step-nav-inner">
+            <span className={step === 'menu' ? 'on' : ''} aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>
+            <span className={step === 'doc' ? 'on' : ''} aria-current={step === 'doc' ? 'step' : undefined}>2. Document</span>
+            <span className={step === 'result' ? 'on' : ''} aria-current={step === 'result' ? 'step' : undefined}>3. Résultat</span>
+          </div>
+        </nav>
       </header>
 
       <main>

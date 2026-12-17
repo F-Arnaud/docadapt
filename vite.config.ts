@@ -58,8 +58,8 @@ export default defineConfig(({ mode }) => {
           lang: 'fr',
           start_url: '/',
           display: 'standalone',
-          background_color: '#ffffff',
-          theme_color: '#2f5d8a',
+          background_color: '#fbf6ef',
+          theme_color: '#582f87',
           icons: [
             { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
