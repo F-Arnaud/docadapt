@@ -1,4 +1,5 @@
-// app-numadapt.numeduc.fr : relaie l'application NumAdapt (hébergée sur Vercel) pour la version Play Store.
+// Relais Cloudflare de TextEduc (hébergée sur Vercel) : sert l'appli sous une adresse numeduc.fr.
+// Utilisé par relais-app/ (app-texteduc.numeduc.fr) et relais-web/ (texteduc.numeduc.fr), avec ORIGINE différente.
 // L'API /api vérifie l'en-tête Origin : on le réécrit vers l'adresse Vercel, comme le relais web.
 export default {
   async fetch(request, env) {

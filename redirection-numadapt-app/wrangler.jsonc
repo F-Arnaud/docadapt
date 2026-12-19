@@ -1,0 +1,14 @@
+// Worker « numadapt-app » (ancien nom) : app-numadapt.numeduc.fr renvoie vers app-texteduc.numeduc.fr.
+// Publication : npx wrangler deploy (dans ce dossier).
+{
+  "name": "numadapt-app",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "app-numadapt.numeduc.fr", "custom_domain": true }],
+  "vars": {
+    "NOUVELLE_ADRESSE": "https://app-texteduc.numeduc.fr",
+    "ORIGINE": "https://docadapt-zji1.vercel.app"
+  },
+  "observability": { "enabled": true }
+}

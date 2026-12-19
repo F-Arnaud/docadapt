@@ -102,7 +102,7 @@ export async function exportDocx(sheet: Sheet, layout: Layout, answers: boolean,
   };
 
   const doc = new Document({
-    creator: 'NumAdapt',
+    creator: 'TextEduc',
     title: sheet.title,
     sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 } } }, children: sheet.blocks.flatMap(para) }],
   });

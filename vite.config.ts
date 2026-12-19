@@ -52,8 +52,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg'],
         manifest: {
-          name: 'NumAdapt – adapter les documents pour les élèves à PAP',
-          short_name: 'NumAdapt',
+          name: 'TextEduc – adapter les documents pour les élèves à PAP',
+          short_name: 'TextEduc',
           description: 'Textes à trous, QCM et lecture à voix haute, avec une mise en page adaptée.',
           lang: 'fr',
           start_url: '/',
