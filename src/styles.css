@@ -217,7 +217,7 @@ body {
   background-image: repeating-linear-gradient(transparent 0 31px, rgb(14 110 100 / 8%) 31px 32px);
 }
 .brand { font-weight: 900; font-size: 1.3rem; }
-.brand-educ { color: var(--text); }
+.brand-educ { color: #d96a00; }
 button:not(.card):not(.word-btn):not(.gw):not(.brand) { border-radius: 999px; font-weight: 700; }
 button.primary { font-weight: 800; }
 .card { border-radius: 1rem; border-color: var(--line) !important; border-width: 1px; box-shadow: 0 1px 0 rgb(42 29 69 / 4%), 0 0.75rem 2rem rgb(120 80 30 / 8%); }
