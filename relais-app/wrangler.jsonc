@@ -1,8 +1,7 @@
 // Worker « numadapt-app » : app-numadapt.numeduc.fr = adresse de la version Play Store de NumAdapt.
 // Même modèle qu'ExoEduc / PictoEduc (adresse web + adresse app).
-// Pour l'instant il relaie la même appli Vercel que la version web (mêmes clés).
-// Plus tard (clés distinctes) : créer un 2e projet Vercel « numadapt-app » avec sa propre
-// MISTRAL_API_KEY et changer ORIGINE ci-dessous.
+// Il relaie le 2e projet Vercel « docadapt-zji1 » (même dépôt, sa propre MISTRAL_API_KEY = clé « numadapt-app »),
+// distinct du projet « docadapt » de la version web (clé « numadapt-web »).
 // Publication : npx wrangler deploy (dans ce dossier). Pas lié à la publication Vercel.
 {
   "name": "numadapt-app",
@@ -11,7 +10,7 @@
   "workers_dev": false,
   "routes": [{ "pattern": "app-numadapt.numeduc.fr", "custom_domain": true }],
   "vars": {
-    "ORIGINE": "https://docadapt.vercel.app"
+    "ORIGINE": "https://docadapt-zji1.vercel.app"
   },
   "observability": { "enabled": true }
 }
