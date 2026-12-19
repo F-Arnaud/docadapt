@@ -81,3 +81,12 @@ npm run dev                  # http://localhost:5173 (les fonctions /api tournen
 npm test                     # tests unitaires
 npm run build
 ```
+
+## Adresse Play Store : app-numadapt.numeduc.fr
+
+Le dossier `relais-app/` contient le Worker Cloudflare « numadapt-app » qui sert NumAdapt sur
+`app-numadapt.numeduc.fr` (adresse prévue pour la version Play Store, comme `app-exoeduc` et
+`app-pictoeduc`). Pour l'instant il relaie la même appli Vercel (`docadapt.vercel.app`) et donc
+les mêmes clés. Quand les clés distinctes seront mises en place : créer un 2e projet Vercel
+« numadapt-app » sur ce dépôt avec sa propre `MISTRAL_API_KEY`, puis changer `ORIGINE` dans
+`relais-app/wrangler.jsonc` et republier (`npx wrangler deploy` dans `relais-app/`).
