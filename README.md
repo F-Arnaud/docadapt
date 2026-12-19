@@ -1,4 +1,6 @@
-# NumAdapt
+# TextEduc
+
+(anciennement NumAdapt ; le dépôt et les projets Vercel gardent le nom « docadapt »)
 
 Application web (PWA, utilisable sur ordinateur, tablette et smartphone) pour adapter des documents de cours
 pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles de l'attention…).
@@ -59,16 +61,16 @@ Collez ce code dans votre page (mode HTML de l'éditeur de votre site), en rempl
 <div style="position:relative;width:100%;max-width:1200px;margin:0 auto;">
   <iframe
     src="https://docadapt.vercel.app"
-    title="NumAdapt – adapter les documents des élèves à PAP"
+    title="TextEduc – adapter les documents des élèves à PAP"
     style="width:100%;height:85vh;min-height:600px;border:0;border-radius:12px;"
     allow="clipboard-write; camera"
     loading="lazy"
   ></iframe>
 </div>
-<p><a href="https://docadapt.vercel.app" target="_blank" rel="noopener">Ouvrir NumAdapt en plein écran</a></p>
+<p><a href="https://docadapt.vercel.app" target="_blank" rel="noopener">Ouvrir TextEduc en plein écran</a></p>
 ```
 
-L'app n'accepte d'être intégrée que sur numeduc.fr (page https://numeduc.fr/numadapt) ; pour un autre site, ajouter son adresse à `frame-ancestors` dans `vercel.json`. Elle s'adapte à la largeur
+L'app n'accepte d'être intégrée que sur numeduc.fr (les liens du site mènent à https://texteduc.numeduc.fr) ; pour un autre site, ajouter son adresse à `frame-ancestors` dans `vercel.json`. Elle s'adapte à la largeur
 disponible. Dans un cadre, un lien « Plein écran ↗ » apparaît en haut à droite. Sur smartphone, le plein écran
 est plus confortable.
 
@@ -82,11 +84,19 @@ npm test                     # tests unitaires
 npm run build
 ```
 
-## Adresse Play Store : app-numadapt.numeduc.fr
+## Adresses : texteduc.numeduc.fr et app-texteduc.numeduc.fr
 
-Le dossier `relais-app/` contient le Worker Cloudflare « numadapt-app » qui sert NumAdapt sur
-`app-numadapt.numeduc.fr` (adresse prévue pour la version Play Store, comme `app-exoeduc` et
-`app-pictoeduc`). Pour l'instant il relaie la même appli Vercel (`docadapt.vercel.app`) et donc
-les mêmes clés. Quand les clés distinctes seront mises en place : créer un 2e projet Vercel
-« numadapt-app » sur ce dépôt avec sa propre `MISTRAL_API_KEY`, puis changer `ORIGINE` dans
-`relais-app/wrangler.jsonc` et republier (`npx wrangler deploy` dans `relais-app/`).
+Deux Workers Cloudflare relaient l'appli Vercel sous une adresse numeduc.fr (même code : `relais-app/worker.js`) :
+
+| Dossier | Worker | Adresse | Projet Vercel relayé |
+| --- | --- | --- | --- |
+| `relais-web/` | texteduc | texteduc.numeduc.fr (version web, liens du site) | docadapt (clé « numadapt-web ») |
+| `relais-app/` | texteduc-app | app-texteduc.numeduc.fr (future version Play Store) | docadapt-zji1 (clé « numadapt-app ») |
+
+Anciennes adresses (l'appli s'appelait NumAdapt), qui renvoient vers les nouvelles en gardant le chemin ;
+les appels `/api` y sont encore relayés pour les applis déjà ouvertes ou installées :
+
+- app-numadapt.numeduc.fr : Worker « numadapt-app », dossier `redirection-numadapt-app/` de ce dépôt ;
+- numadapt.numeduc.fr : Worker « numadapt », dossier `numadapt-proxy/` du dépôt numeduc (publié avec le site).
+
+Publication d'un Worker : `npx wrangler deploy` dans son dossier (indépendant de la publication Vercel).

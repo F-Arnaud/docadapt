@@ -1,0 +1,14 @@
+// Worker « texteduc » : texteduc.numeduc.fr = adresse de la version web de TextEduc (liens du site numeduc.fr).
+// Il relaie le projet Vercel « docadapt » (clé « numadapt-web »). Même code que relais-app/.
+// Publication : npx wrangler deploy (dans ce dossier). Pas lié à la publication Vercel.
+{
+  "name": "texteduc",
+  "main": "../relais-app/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "texteduc.numeduc.fr", "custom_domain": true }],
+  "vars": {
+    "ORIGINE": "https://docadapt.vercel.app"
+  },
+  "observability": { "enabled": true }
+}

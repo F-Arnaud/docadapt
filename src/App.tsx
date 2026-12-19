@@ -72,7 +72,7 @@ export default function App() {
           </a>
         )}
         <button type="button" className="brand" onClick={() => setStep('menu')}>
-          <img src="/icon.svg" alt="" width={32} height={32} /> NumAdapt
+          <img src="/icon.svg" alt="" width={32} height={32} /> TextEduc
         </button>
         <nav className="crumbs" aria-label="Étapes">
           <span className={step === 'menu' ? 'on' : ''} aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>

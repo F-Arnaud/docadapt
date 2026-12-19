@@ -10,14 +10,14 @@ class TimeoutError extends Error {
   }
 }
 
-const LENT = 'NumAdapt met trop de temps à répondre. Réessayez, ou essayez avec un texte plus court.';
+const LENT = 'TextEduc met trop de temps à répondre. Réessayez, ou essayez avec un texte plus court.';
 
 function apiKey(): string {
   const key = process.env.MISTRAL_API_KEY;
   if (!key) {
     throw new HttpError(
       503,
-      "NumAdapt n'est pas encore configuré sur le serveur.",
+      "TextEduc n'est pas encore configuré sur le serveur.",
     );
   }
   return key;
@@ -41,9 +41,9 @@ async function call(path: string, payload: unknown, timeoutMs = 0): Promise<any>
   if (!r.ok) {
     const detail = await r.text().catch(() => '');
     console.error('Mistral', r.status, detail.slice(0, 500));
-    if (r.status === 401) throw new HttpError(502, "NumAdapt est momentanément indisponible.");
+    if (r.status === 401) throw new HttpError(502, "TextEduc est momentanément indisponible.");
     if (r.status === 429) throw new HttpError(429, 'Trop de demandes en ce moment, réessayez dans un instant.');
-    throw new HttpError(502, `NumAdapt a rencontré une erreur (${r.status}), réessayez.`);
+    throw new HttpError(502, `TextEduc a rencontré une erreur (${r.status}), réessayez.`);
   }
   return r.json();
 }
@@ -107,5 +107,5 @@ export async function chatJson(system: string, user: string, opts: ChatOptions =
       JSON.stringify(choice?.message?.content ?? out).slice(0, 2000),
     );
   }
-  throw new HttpError(502, "NumAdapt n'a pas pu préparer l'adaptation, réessayez.");
+  throw new HttpError(502, "TextEduc n'a pas pu préparer l'adaptation, réessayez.");
 }

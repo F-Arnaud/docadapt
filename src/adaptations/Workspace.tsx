@@ -189,7 +189,7 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
             <div className="titre-ligne">
               <h3>Réglages du texte à trous</h3>
               <Aide titre="Texte à trous">
-                NumAdapt propose des mots-clés qui deviennent des trous. « Nouvelle proposition » en choisit d’autres, « Choix rapide » fait un choix simple et immédiat. Ensuite, touchez un mot de la fiche pour en faire un trou, ou touchez un trou pour le retirer.
+                TextEduc propose des mots-clés qui deviennent des trous. « Nouvelle proposition » en choisit d’autres, « Choix rapide » fait un choix simple et immédiat. Ensuite, touchez un mot de la fiche pour en faire un trou, ou touchez un trou pour le retirer.
               </Aide>
             </div>
             <Num label="Nombre de mots-clés" value={nbMots} min={3} max={40} onChange={setNbMots} />
@@ -286,7 +286,7 @@ export function Workspace({ adaptation, doc, layout, onLayout }: Props) {
         </div>
         {busy && (
           <p className="status busy" role="status">
-            NumAdapt prépare l’adaptation…
+            TextEduc prépare l’adaptation…
           </p>
         )}
         {error && (
