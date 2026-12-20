@@ -1,0 +1,61 @@
+# TextEduc : tests à chaque PR ; publication chez Cloudflare (Workers « texteduc » et « texteduc-app ») à chaque envoi sur main.
+# Tant que les secrets GitHub CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID ne sont pas ajoutés à ce dépôt,
+# la publication est simplement sautée (les tests tournent quand même). Vercel n'est pas concerné.
+name: Tester et publier TextEduc (Cloudflare)
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: publier-texteduc
+  cancel-in-progress: false
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx --yes wrangler@4 deploy --dry-run && npx --yes wrangler@4 deploy --dry-run --env app
+  publier:
+    needs: tests
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Accès Cloudflare présent ?
+        id: acces
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Publication sautée : secret CLOUDFLARE_API_TOKEN absent de ce dépôt."; echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v6
+        if: steps.acces.outputs.ok == 'true'
+      - uses: actions/setup-node@v6
+        if: steps.acces.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Publier texteduc.numeduc.fr et app-texteduc.numeduc.fr
+        if: steps.acces.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm ci
+          npm run build
+          npx --yes wrangler@4 deploy --message "TextEduc web depuis GitHub ${GITHUB_SHA::7}"
+          npx --yes wrangler@4 deploy --env app --message "TextEduc app depuis GitHub ${GITHUB_SHA::7}"
+      - name: Vérifier
+        if: steps.acces.outputs.ok == 'true'
+        run: |
+          for h in texteduc.numeduc.fr app-texteduc.numeduc.fr; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://$h/"); echo "$h -> $code"; [ "$code" = "200" ]
+          done

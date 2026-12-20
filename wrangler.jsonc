@@ -1,0 +1,34 @@
+// TextEduc chez Cloudflare (sans Vercel) : un Worker sert l'application (dist/) et son API (/api/adapt, /api/ocr, /api/grammaire).
+// Code du Worker : cloudflare/worker.ts (il réutilise les fonctions de api/).
+// La clé Mistral n'est PAS ici : secret Cloudflare MISTRAL_API_KEY (clé « numadapt-web » pour texteduc,
+// « numadapt-app » pour texteduc-app).
+// Publication : npm run build puis npx wrangler deploy (web) et npx wrangler deploy --env app (Play Store),
+// ou automatiquement par .github/workflows/publier-cloudflare.yml à chaque envoi sur main.
+// Retour arrière possible vers Vercel : npx wrangler deploy dans relais-web/ et relais-app/ (anciens relais).
+{
+  "name": "texteduc",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [{ "pattern": "texteduc.numeduc.fr", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Le Worker passe en premier : contrôle testeurs, API et en-têtes de sécurité.
+    "run_worker_first": true
+  },
+  // Testeurs NumEduc (espace « numeduc-testeurs », partagé avec numeduc.fr) : interrupteur d'accès
+  // « tous » / « testeurs » réglé sur numeduc.fr/testeur-admin.
+  "kv_namespaces": [{ "binding": "TESTEURS", "id": "1b8451fe84aa426fb4adcbb7166d0b4b" }],
+  "observability": { "enabled": true },
+  "env": {
+    // Version Play Store : même code, sa propre adresse et sa propre clé Mistral.
+    // Pas d'espace TESTEURS : elle reste ouverte.
+    "app": {
+      "name": "texteduc-app",
+      "routes": [{ "pattern": "app-texteduc.numeduc.fr", "custom_domain": true }]
+    }
+  }
+}

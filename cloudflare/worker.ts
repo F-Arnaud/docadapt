@@ -1,0 +1,101 @@
+/**
+ * Worker Cloudflare de TextEduc : l'application (dist/) et son API, sans passer par Vercel.
+ *   - texteduc.numeduc.fr      : version web (Worker « texteduc »)
+ *   - app-texteduc.numeduc.fr  : version Play Store (Worker « texteduc-app », environnement « app » de wrangler.jsonc)
+ *
+ * L'API réutilise tels quels les fichiers de api/ (les mêmes que sur Vercel) : ce fichier ne fait que
+ * l'adaptation entre une requête Cloudflare et le format « Vercel » attendu par ces fonctions.
+ * La clé Mistral est un secret Cloudflare (MISTRAL_API_KEY), jamais dans le code.
+ */
+import adapt from '../api/adapt.js';
+import grammaire from '../api/grammaire.js';
+import ocr from '../api/ocr.js';
+import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
+// @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
+import { verifierAcces } from './acces-testeurs.js';
+
+interface Env {
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Espace KV « numeduc-testeurs » (interrupteur tous / testeurs) ; absent = accès ouvert. */
+  TESTEURS?: unknown;
+  MISTRAL_API_KEY?: string;
+  MISTRAL_MODEL?: string;
+  MISTRAL_QCM_MODEL?: string;
+  MISTRAL_GRAMMAR_MODEL?: string;
+}
+
+type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
+const API: Record<string, Handler> = { adapt, grammaire, ocr };
+
+// Mêmes en-têtes que vercel.json : l'appli ne peut être intégrée (iframe) que sur numeduc.fr.
+const EN_TETES: Record<string, string> = {
+  'Content-Security-Policy': "frame-ancestors 'self' https://numeduc.fr https://www.numeduc.fr",
+  'X-Content-Type-Options': 'nosniff',
+};
+
+const VARIABLES = ['MISTRAL_API_KEY', 'MISTRAL_MODEL', 'MISTRAL_QCM_MODEL', 'MISTRAL_GRAMMAR_MODEL'] as const;
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+async function appelerApi(handler: Handler, request: Request, env: Env): Promise<Response> {
+  // Les fonctions de api/ lisent leurs réglages dans process.env (comme sur Vercel).
+  const pe = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
+  if (pe) for (const k of VARIABLES) if (env[k]) pe[k] = env[k];
+
+  const headers: Record<string, string> = {};
+  request.headers.forEach((v, k) => (headers[k] = v));
+  headers['host'] = new URL(request.url).host;
+  let body: unknown = undefined;
+  if (request.method === 'POST') {
+    const brut = await request.text();
+    try {
+      body = brut ? JSON.parse(brut) : {};
+    } catch {
+      body = brut; // le handler renverra 400
+    }
+  }
+
+  let status = 200;
+  let reponse: Response | null = null;
+  const enTetes = new Headers({ 'Cache-Control': 'no-store' });
+  const res: ApiResponse = {
+    status(code) {
+      status = code;
+      return res;
+    },
+    json(payload) {
+      enTetes.set('Content-Type', 'application/json; charset=utf-8');
+      reponse = new Response(JSON.stringify(payload), { status, headers: enTetes });
+    },
+    setHeader(name, value) {
+      enTetes.set(name, value);
+    },
+  };
+  await handler({ method: request.method, headers, body }, res);
+  return reponse ?? json(500, { error: 'Erreur inconnue.' });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    // Accès réservé aux testeurs NumEduc si l'interrupteur de numeduc.fr/testeur-admin est sur « testeurs ».
+    const refus: Response | null = await verifierAcces(request, env);
+    if (refus) return refus;
+
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      const handler = API[url.pathname.slice(5).replace(/\/$/, '')];
+      if (!handler) return json(404, { error: 'Adresse inconnue.' });
+      return appelerApi(handler, request, env);
+    }
+
+    const brut = await env.ASSETS.fetch(request);
+    const res = new Response(brut.body, brut);
+    for (const [k, v] of Object.entries(EN_TETES)) res.headers.set(k, v);
+    return res;
+  },
+};

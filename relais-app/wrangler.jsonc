@@ -1,3 +1,4 @@
+// ANCIEN relais vers Vercel (remplacé le 20/12/2026 par le Worker de wrangler.jsonc à la racine, env « app »). Gardé pour un retour arrière.
 // Worker « texteduc-app » : app-texteduc.numeduc.fr = adresse de la version Play Store de TextEduc.
 // Même modèle qu'ExoEduc / PictoEduc (adresse web + adresse app).
 // Il relaie le 2e projet Vercel « docadapt-zji1 » (même dépôt, sa propre MISTRAL_API_KEY = clé « numadapt-app »),
