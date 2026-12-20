@@ -1,6 +1,5 @@
-// Relais Cloudflare de TextEduc (hébergée sur Vercel) : sert l'appli sous une adresse numeduc.fr.
-// Utilisé par relais-app/ (app-texteduc.numeduc.fr) et relais-web/ (texteduc.numeduc.fr), avec ORIGINE différente.
-// L'API /api vérifie l'en-tête Origin : on le réécrit vers l'adresse Vercel, comme le relais web.
+// Relais générique (ORIGINE = adresse cible), utilisé par redirection-numadapt-app/ pour relayer /api vers app-texteduc.numeduc.fr.
+// L'API /api vérifie l'en-tête Origin : on le réécrit vers l'adresse cible.
 export default {
   async fetch(request, env) {
     const origine = env.ORIGINE;

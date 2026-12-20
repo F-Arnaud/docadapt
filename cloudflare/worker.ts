@@ -27,7 +27,7 @@ interface Env {
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 const API: Record<string, Handler> = { adapt, grammaire, ocr };
 
-// Mêmes en-têtes que vercel.json : l'appli ne peut être intégrée (iframe) que sur numeduc.fr.
+// En-têtes de sécurité : l'appli ne peut être intégrée (iframe) que sur numeduc.fr.
 const EN_TETES: Record<string, string> = {
   'Content-Security-Policy': "frame-ancestors 'self' https://numeduc.fr https://www.numeduc.fr",
   'X-Content-Type-Options': 'nosniff',
