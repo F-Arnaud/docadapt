@@ -10,5 +10,8 @@
   "vars": {
     "ORIGINE": "https://docadapt.vercel.app"
   },
+  // Testeurs NumEduc (espace « numeduc-testeurs », partagé avec numeduc.fr) : interrupteur d'accès
+  // « tous » / « testeurs » réglé sur numeduc.fr/testeur-admin.
+  "kv_namespaces": [{ "binding": "TESTEURS", "id": "1b8451fe84aa426fb4adcbb7166d0b4b" }],
   "observability": { "enabled": true }
 }

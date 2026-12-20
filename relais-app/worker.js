@@ -1,8 +1,14 @@
+import { verifierAcces } from "./acces-testeurs.js";
+
 // Relais Cloudflare de TextEduc (hébergée sur Vercel) : sert l'appli sous une adresse numeduc.fr.
 // Utilisé par relais-app/ (app-texteduc.numeduc.fr) et relais-web/ (texteduc.numeduc.fr), avec ORIGINE différente.
 // L'API /api vérifie l'en-tête Origin : on le réécrit vers l'adresse Vercel, comme le relais web.
 export default {
   async fetch(request, env) {
+    // Accès réservé aux testeurs NumEduc si l'interrupteur de numeduc.fr/testeur-admin est sur « testeurs ».
+    // Seul relais-web/ (texteduc.numeduc.fr) a l'espace TESTEURS : sans lui, l'accès reste ouvert.
+    const refus = await verifierAcces(request, env);
+    if (refus) return refus;
     const origine = env.ORIGINE;
     const origineHote = new URL(origine).host;
     const url = new URL(request.url);

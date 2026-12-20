@@ -1,0 +1,105 @@
+// Accès aux applications réservé aux testeurs NumEduc (fichier commun, recopié tel quel dans
+// les Workers des applications : exoeduc, pictoeduc, texteduc).
+//
+// L'interrupteur est UNE valeur dans l'espace KV « numeduc-testeurs » (clé reglage:acces) :
+//   "tous"      -> tout le monde entre (valeur par défaut, aussi si la clé manque) ;
+//   "testeurs"  -> seules les personnes inscrites ET dont l'adresse est confirmée entrent.
+// On la change depuis la page https://numeduc.fr/testeur-admin (code administrateur).
+//
+// La personne est reconnue grâce au cookie « numeduc_testeur », posé sur numeduc.fr et tous ses
+// sous-domaines quand elle clique sur le lien reçu par mail. Le cookie est signé avec la clé
+// reglage:secret du même espace KV ; la fiche testeur est relue à chaque fois, donc supprimer
+// une personne dans la page admin lui retire l'accès aussitôt (à une minute près).
+
+export const COOKIE_TESTEUR = "numeduc_testeur";
+const CACHE_S = 60; // les réglages lus dans KV sont gardés 60 s en mémoire par Cloudflare
+
+function b64url(bytes) {
+  let s = "";
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlTexte(texte) {
+  return b64url(new TextEncoder().encode(texte));
+}
+function texteDepuisB64url(s) {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+async function cleSignature(kv) {
+  const secret = await kv.get("reglage:secret", { cacheTtl: CACHE_S });
+  if (!secret) throw new Error("reglage:secret absent de l'espace KV numeduc-testeurs");
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+}
+
+async function signer(kv, donnees) {
+  const cle = await cleSignature(kv);
+  return b64url(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(donnees)));
+}
+
+function egal(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export async function modeAcces(kv) {
+  if (!kv) return "tous";
+  const v = await kv.get("reglage:acces", { cacheTtl: CACHE_S });
+  return v === "testeurs" ? "testeurs" : "tous";
+}
+
+// Valeur du cookie : v1.<email en base64url>.<expiration en secondes>.<signature>
+export async function fabriquerCookie(kv, email, dureeJours = 365) {
+  const exp = Math.floor(Date.now() / 1000) + dureeJours * 86400;
+  const corps = "v1." + b64urlTexte(email) + "." + exp;
+  const valeur = corps + "." + (await signer(kv, "testeur|" + corps));
+  return `${COOKIE_TESTEUR}=${valeur}; Domain=numeduc.fr; Path=/; Max-Age=${dureeJours * 86400}; Secure; HttpOnly; SameSite=Lax`;
+}
+
+function lireCookie(request) {
+  const brut = request.headers.get("Cookie") || "";
+  for (const part of brut.split(/;\s*/)) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i) === COOKIE_TESTEUR) return part.slice(i + 1);
+  }
+  return "";
+}
+
+// Renvoie l'adresse du testeur reconnu (cookie valide + fiche confirmée), sinon "".
+export async function testeurReconnu(request, kv) {
+  if (!kv) return "";
+  const m = /^(v1\.([A-Za-z0-9_-]+)\.(\d{9,12}))\.([A-Za-z0-9_-]{40,60})$/.exec(lireCookie(request));
+  if (!m) return "";
+  if (Number(m[3]) * 1000 < Date.now()) return "";
+  if (!egal(await signer(kv, "testeur|" + m[1]), m[4])) return "";
+  let email;
+  try { email = texteDepuisB64url(m[2]); } catch { return ""; }
+  const fiche = await kv.get("testeur:" + email, { type: "json", cacheTtl: CACHE_S });
+  return fiche && fiche.statut === "confirme" ? email : "";
+}
+
+// À appeler en tête du fetch() d'un Worker d'application. Renvoie null si l'accès est permis,
+// sinon la réponse à renvoyer (page -> renvoi vers numeduc.fr/testeur ; API -> 401).
+export async function verifierAcces(request, env) {
+  const kv = env.TESTEURS;
+  if ((await modeAcces(kv)) !== "testeurs") return null;
+  if (await testeurReconnu(request, kv)) return null;
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/")) {
+    return new Response(JSON.stringify({ erreur: "acces_testeurs", message: "Application réservée aux testeurs NumEduc : inscription sur https://numeduc.fr/testeur" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+  // Fichiers (scripts, images...) : seule la page d'entrée renvoie vers l'inscription.
+  const accept = request.headers.get("Accept") || "";
+  if (request.method === "GET" && !accept.includes("text/html")) {
+    return new Response("Réservé aux testeurs NumEduc", { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+  const cible = new URL("https://numeduc.fr/testeur");
+  cible.searchParams.set("retour", url.origin + url.pathname);
+  return new Response(null, { status: 302, headers: { Location: cible.toString(), "Cache-Control": "no-store" } });
+}
