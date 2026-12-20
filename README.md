@@ -3,7 +3,7 @@
 (anciennement NumAdapt ; le dépôt garde le nom « docadapt »)
 
 TextEduc est hébergée chez **Cloudflare** (Workers « texteduc » et « texteduc-app »), comme les autres applis NumEduc.
-Les anciens projets Vercel (docadapt.vercel.app, docadapt-zji1.vercel.app) ne servent plus que de secours, en attendant d'être supprimés.
+Les anciens projets Vercel ont été supprimés le 20/12/2026.
 
 Application web (PWA, utilisable sur ordinateur, tablette et smartphone) pour adapter des documents de cours
 pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles de l'attention…).
@@ -32,7 +32,7 @@ la taille, l'interlignage et les espacements. Les réglages sont mémorisés sur
 - **Front** : React + Vite + TypeScript, PWA installable (`vite-plugin-pwa`).
 - **Lecture des fichiers dans le navigateur** : `mammoth` (.docx), `pdfjs-dist` (PDF avec texte).
 - **Fonctions serveur** (dossier `api/`), qui gardent la clé Mistral côté serveur. Elles tournent dans le Worker
-  Cloudflare (`cloudflare/worker.ts`, qui les adapte), et restent compatibles avec Vercel :
+  Cloudflare (`cloudflare/worker.ts`, qui les adapte) :
   - `POST /api/ocr` : Mistral OCR (`mistral-ocr-latest`) pour les PDF scannés, les photos et les .doc ;
   - `POST /api/adapt` : modèle de langage Mistral en mode JSON pour le texte à trous et le QCM.
 - **Exports** : impression du navigateur (→ PDF) et fichier Word généré avec `docx`.
@@ -60,8 +60,6 @@ Un seul Worker (`cloudflare/worker.ts`, réglages dans `wrangler.jsonc`) sert le
 
 Limite : un fichier envoyé à l'OCR ne doit pas dépasser environ 3 Mo.
 
-**Retour arrière vers Vercel** (tant que les projets Vercel existent) : `npx wrangler deploy` dans `relais-web/` puis dans
-`relais-app/` remet les anciens relais. Tant que `vercel.json` est là, Vercel continue aussi de publier `main`.
 
 ### Installer sur smartphone
 
@@ -99,8 +97,6 @@ npm run build
 ```
 
 ## Anciennes adresses
-
-Les dossiers `relais-web/` et `relais-app/` contiennent les anciens relais vers Vercel, gardés seulement pour un retour arrière.
 
 Anciennes adresses (l'appli s'appelait NumAdapt), qui renvoient vers les nouvelles en gardant le chemin ;
 les appels `/api` y sont encore relayés pour les applis déjà ouvertes ou installées :
