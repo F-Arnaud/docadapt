@@ -12,29 +12,30 @@
   background: #fffdf9;
   border-bottom: 3px solid var(--ne-c);
   font-family: inherit;
+  font-size: 1rem; /* tailles en em : même rendu dans toutes les applis, et suit A− / A+ */
 }
 .ne-entete .ne-barre {
   display: flex;
   flex-wrap: wrap; /* texte agrandi (A+) : passe à la ligne au lieu de déborder */
   align-items: center;
-  gap: 0.6rem 0.9rem;
-  min-height: 4.25rem;
-  padding: 0.55rem 1.25rem;
+  gap: 0.6em 0.9em;
+  min-height: 4.25em;
+  padding: 0.55em 1.25em;
   margin: 0;
   max-width: none;
 }
 .ne-entete .ne-retour {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.5rem;
-  padding: 0 0.9rem;
+  gap: 0.4em;
+  min-height: 2.5em;
+  padding: 0 0.9em;
   border: 1.5px solid var(--ne-bord);
   border-radius: 999px;
   background: #fff;
   color: var(--ne-texte);
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.95em;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -44,7 +45,7 @@
 .ne-entete .ne-marque {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.6em;
   margin: 0;
   padding: 0;
   border: 0;
@@ -60,11 +61,11 @@
 }
 .ne-entete .ne-marque:hover { color: var(--ne-c); background: none; }
 .ne-entete .ne-marque img,
-.ne-entete .ne-marque svg { width: 2.75rem; height: 2.75rem; flex: none; display: block; }
+.ne-entete .ne-marque svg { width: 2.75em; height: 2.75em; flex: none; display: block; }
 .ne-entete .ne-nom {
   display: block;
   font-weight: 900;
-  font-size: 1.35rem;
+  font-size: 1.35em;
   line-height: 1.1;
   letter-spacing: -0.01em;
   color: var(--ne-c);
@@ -72,28 +73,28 @@
 .ne-entete .ne-nom em { font-style: normal; color: var(--ne-orange); }
 .ne-entete .ne-sous {
   display: block;
-  margin-top: 0.1rem;
-  font-size: 0.78rem;
+  margin-top: 0.1em;
+  font-size: 0.78em;
   font-weight: 400;
   line-height: 1.3;
   color: var(--ne-doux);
 }
-.ne-entete .ne-onglets { display: flex; align-items: stretch; gap: 0.25rem; margin: 0 0 0 0.5rem; padding: 0; list-style: none; }
+.ne-entete .ne-onglets { display: flex; align-items: stretch; gap: 0.25em; margin: 0 0 0 0.5em; padding: 0; list-style: none; }
 .ne-entete .ne-onglets > button,
 .ne-entete .ne-onglets > span {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: 2.75em;
   margin: 0;
-  padding: 0 0.9rem;
+  padding: 0 0.9em;
   border: 0;
   border-bottom: 3px solid transparent;
-  border-radius: 0.6rem 0.6rem 0 0;
+  border-radius: 0.6em 0.6em 0 0;
   background: none;
   color: var(--ne-texte);
   font: inherit;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1em;
   white-space: nowrap;
   cursor: pointer;
   box-shadow: none;
@@ -111,27 +112,27 @@
 .ne-entete .ne-affichage {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding-right: 0.8rem;
+  gap: 0.4em;
+  padding-right: 0.8em;
   border-right: 1.5px solid #e4dbcf;
 }
 .ne-entete .ne-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
+  gap: 0.35em;
+  min-width: 2.5em;
+  min-height: 2.5em;
   height: auto;
   margin: 0;
-  padding: 0 0.8rem;
+  padding: 0 0.8em;
   border: 1.5px solid var(--ne-c);
   border-radius: 999px;
   background: #fff;
   color: var(--ne-c);
   font: inherit;
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 0.95em;
   line-height: 1;
   white-space: nowrap;
   text-decoration: none;
@@ -159,15 +160,15 @@
 /* Téléphone et petite tablette : onglets sur une 2e ligne, réglages d'affichage derrière « Aa ». */
 @media (max-width: 52rem) {
   .ne-entete { position: static; }
-  .ne-entete .ne-barre { flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 0.75rem 0; min-height: 0; }
-  .ne-entete .ne-retour { width: 2.5rem; padding: 0; justify-content: center; }
+  .ne-entete .ne-barre { flex-wrap: wrap; gap: 0.5em; padding: 0.5em 0.75em 0; min-height: 0; }
+  .ne-entete .ne-retour { width: 2.5em; padding: 0; justify-content: center; }
   .ne-entete .ne-retour .ne-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ne-entete .ne-marque img,
-  .ne-entete .ne-marque svg { width: 2.25rem; height: 2.25rem; }
-  .ne-entete .ne-nom { font-size: 1.2rem; }
+  .ne-entete .ne-marque svg { width: 2.25em; height: 2.25em; }
+  .ne-entete .ne-nom { font-size: 1.2em; }
   .ne-entete .ne-sous { display: none; }
   .ne-entete .ne-btn .ne-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ne-entete .ne-btn { padding: 0 0.6rem; }
+  .ne-entete .ne-btn { padding: 0 0.6em; }
   .ne-entete .ne-aa { display: inline-flex; }
   .ne-entete .ne-mobile { display: inline; }
   .ne-entete .ne-affichage {
@@ -175,7 +176,7 @@
     order: 20;
     width: 100%;
     flex-wrap: wrap;
-    padding: 0.5rem 0 0.25rem;
+    padding: 0.5em 0 0.25em;
     border: 0;
   }
   .ne-entete .ne-affichage.ouvert { display: flex; }
@@ -185,10 +186,10 @@
     margin: 0;
     overflow-x: auto;
     border-top: 1px solid #eee5d9;
-    padding-top: 0.2rem;
+    padding-top: 0.2em;
   }
   .ne-entete .ne-onglets > button,
-  .ne-entete .ne-onglets > span { padding: 0 0.7rem; font-size: 0.95rem; }
+  .ne-entete .ne-onglets > span { padding: 0 0.7em; font-size: 0.95em; }
 }
 
 /* Contraste renforcé (html[data-contrast='high'], html.contraste, ou .ne-contraste sur l'en-tête). */
