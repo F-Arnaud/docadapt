@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ADAPTATIONS, type AdaptationId } from './adaptations/catalog';
 import { Workspace } from './adaptations/Workspace';
 import { Aide, AideVisible } from './components/Aide';
 import { DocInput, type Doc } from './components/DocInput';
 import { DEFAULT_LAYOUT, type Layout } from './lib/sheet';
 
-type Step = 'menu' | 'doc' | 'result';
+type Step = 'doc' | 'result';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -27,7 +26,6 @@ const inIframe = (() => {
 const fsSupported = typeof document !== 'undefined' && !!document.fullscreenEnabled;
 
 const ETAPES: { id: Step; nom: string }[] = [
-  { id: 'menu', nom: 'L’adaptation' },
   { id: 'doc', nom: 'Le document' },
   { id: 'result', nom: 'La fiche' },
 ];
@@ -37,8 +35,7 @@ const TAILLE_MAX = 150;
 const TAILLE_PAS = 12.5;
 
 export default function App() {
-  const [step, setStep] = useState<Step>('menu');
-  const [choice, setChoice] = useState<AdaptationId | null>(null);
+  const [step, setStep] = useState<Step>('doc');
   const [doc, setDoc] = useState<Doc>(() => load('docadapt.doc', { title: '', text: '' }));
   const [layout, setLayout] = useState<Layout>(() => load('docadapt.layout', DEFAULT_LAYOUT));
 
@@ -86,7 +83,6 @@ export default function App() {
     else document.documentElement.requestFullscreen().catch(() => {});
   };
 
-  const adaptation = ADAPTATIONS.find((a) => a.id === choice);
   const ready = doc.text.trim().length >= 20;
 
   return (
@@ -100,7 +96,7 @@ export default function App() {
               <span className="ne-cache"> : retour au site</span>
             </a>
           )}
-          <button type="button" className="ne-marque" onClick={() => setStep('menu')}>
+          <button type="button" className="ne-marque" onClick={() => setStep('doc')}>
             <img src="/icon.svg" alt="" width={44} height={44} />
             <span>
               <span className="ne-nom">Text<em>Educ</em></span>
@@ -108,7 +104,7 @@ export default function App() {
             </span>
           </button>
           <nav className="ne-onglets" aria-label="Sections de l’application">
-            <button type="button" aria-current="page" onClick={() => setStep('menu')}>
+            <button type="button" aria-current="page" onClick={() => setStep('doc')}>
               Application
             </button>
           </nav>
@@ -171,10 +167,10 @@ export default function App() {
         {step !== 'result' && (
           <>
             <p className="surtitre">Cours ou exercice → fiche adaptée</p>
-            <h1 className="hero">Choisissez, déposez, adaptez.</h1>
+            <h1 className="hero">Déposez, cochez, imprimez.</h1>
             <span className="trait" aria-hidden="true" />
             <p className="intro">
-              Un texte de cours ou un exercice devient une fiche adaptée aux élèves à besoins particuliers : texte à trous, QCM ou lecture à voix haute.
+              Un texte de cours ou un exercice devient une fiche adaptée aux élèves à besoins particuliers : texte aéré, texte à trous, questions et grammaire, réunis sur une seule fiche.
             </p>
           </>
         )}
@@ -190,67 +186,31 @@ export default function App() {
           })}
         </ol>
 
-        {step === 'menu' && (
-          <>
-            {aide && !guideFerme && (
-              <section className="guide" aria-labelledby="guide-titre">
-                <h2 id="guide-titre">Comment ça marche ?</h2>
-                <ol>
-                  <li><strong>Choisissez l’adaptation</strong> ci-dessous.</li>
-                  <li><strong>Ajoutez le document</strong> : un fichier Word ou PDF, une photo de la page, ou le texte collé.</li>
-                  <li><strong>Relisez la fiche</strong>, ajustez-la, puis imprimez-la ou enregistrez-la.</li>
-                </ol>
-                <p className="hint">Les boutons <span className="aide-exemple" aria-hidden>?</span> expliquent chaque réglage. Le bouton « Aide » en haut les masque ou les réaffiche. N’envoyez pas de document contenant le nom d’un élève.</p>
-                <button type="button" className="primary" onClick={() => setGuideFerme(true)}>
-                  J’ai compris
-                </button>
-              </section>
-            )}
-            <section className="carte">
-              <h2 className="carte-titre">
-                1. Quelle adaptation voulez-vous faire&nbsp;?
-                <Aide titre="Choisir l’adaptation">
-                  Touchez une carte pour commencer. Vous pourrez changer d’adaptation plus tard sans perdre votre document.
-                </Aide>
-              </h2>
-              <div className="cards">
-                {ADAPTATIONS.map((a) => (
-                  <button
-                    type="button"
-                    key={a.id}
-                    className={`card${a.id === choice ? ' choisie' : ''}`}
-                    onClick={() => {
-                      setChoice(a.id);
-                      setStep('doc');
-                    }}
-                  >
-                    <span className="card-name">
-                      <span className="card-icon" aria-hidden>
-                        {a.icon}
-                      </span>
-                      {a.name}
-                    </span>
-                    <span className="card-desc">{a.description}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-          </>
+        {step === 'doc' && aide && !guideFerme && (
+          <section className="guide" aria-labelledby="guide-titre">
+            <h2 id="guide-titre">Comment ça marche ?</h2>
+            <ol>
+              <li><strong>Ajoutez le document</strong> : un fichier Word ou PDF, une photo de la page, ou le texte collé.</li>
+              <li><strong>Cochez les options</strong> à côté de la fiche : texte à trous, questions, grammaire, présentation. Le compteur indique le nombre de pages A4.</li>
+              <li><strong>Relisez la fiche</strong>, puis imprimez-la ou enregistrez-la.</li>
+            </ol>
+            <p className="hint">Les boutons <span className="aide-exemple" aria-hidden>?</span> expliquent chaque réglage. Le bouton « Aide » en haut les masque ou les réaffiche. N’envoyez pas de document contenant le nom d’un élève.</p>
+            <button type="button" className="primary" onClick={() => setGuideFerme(true)}>
+              J’ai compris
+            </button>
+          </section>
         )}
 
-        {step === 'doc' && adaptation && (
+        {step === 'doc' && (
           <section className="carte">
             <h2 className="carte-titre">
-              2. Votre document pour « {adaptation.name} »
+              1. Votre document
               <Aide titre="Ajouter le document">
                 Importez un fichier ou prenez la page en photo : le texte apparaît dans la grande zone. Relisez-le et corrigez les erreurs de lecture avant de cliquer sur « Adapter ».
               </Aide>
             </h2>
             <DocInput doc={doc} onChange={setDoc} />
             <div className="row actions">
-              <button type="button" onClick={() => setStep('menu')}>
-                ← Changer d’adaptation
-              </button>
               {doc.text && (
                 <button type="button" className="link" onClick={() => setDoc({ title: '', text: '' })}>
                   Effacer le document
@@ -265,31 +225,18 @@ export default function App() {
           </section>
         )}
 
-        {step === 'result' && adaptation && (
+        {step === 'result' && (
           <>
             <div className="row result-head">
               <button type="button" onClick={() => setStep('doc')}>
                 ← Document
               </button>
-              <h1 className="page-title">
-                3. {adaptation.name}
-              </h1>
-              <Aide titre="Le résultat">
-                À gauche, les réglages ; à droite, la fiche. Relisez toujours la fiche avant de la donner à l’élève : vous pouvez la retoucher, puis l’imprimer ou l’exporter en Word.
+              <h1 className="page-title">2. La fiche</h1>
+              <Aide titre="La fiche">
+                À gauche, cochez les options ; à droite, la fiche se met à jour. Relisez toujours la fiche avant de la donner à l’élève : vous pouvez la retoucher, puis l’imprimer ou l’exporter en Word.
               </Aide>
-              <span className="grow" />
-              <label className="field inline switcher">
-                <span>Autre adaptation</span>
-                <select value={adaptation.id} onChange={(e) => setChoice(e.target.value as AdaptationId)}>
-                  {ADAPTATIONS.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </div>
-            <Workspace key={adaptation.id + doc.text.length} adaptation={adaptation} doc={doc} layout={layout} onLayout={setLayout} />
+            <Workspace key={doc.text.length} doc={doc} layout={layout} onLayout={setLayout} />
           </>
         )}
       </main>

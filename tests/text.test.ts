@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQcm, buildSpacing, buildTrous } from '../src/adaptations/builders';
+import { buildComplet, buildQcm, buildSpacing, buildTrous } from '../src/adaptations/builders';
 import { joinLines } from '../src/lib/importFile';
 import { findDefinitionSpans, findSpans, guessKeywords, sentences, tokenize } from '../src/lib/text';
 import { normalize } from '../api/_lib/prompts';
@@ -55,5 +55,31 @@ describe('fiches', () => {
     const s = buildQcm('Cours', COURS, q as never, { includeText: false });
     expect(s.blocks.filter((b) => b.kind === 'choice')[0].runs[0].correct).toBe(true);
     expect(s.blocks.some((b) => b.kind === 'answer-lines')).toBe(true);
+  });
+  it('tout-en-un : texte aéré avec trous, puis questions', () => {
+    const q = normalize('qcm', { qcm: [{ question: 'Q ?', choix: ['a', 'b'], bonne_reponse: 0 }], questions: [] });
+    const s = buildComplet('Cours', COURS, {
+      keywords: ['photosynthèse', 'chlorophylle', 'plantes'],
+      trous: { firstOnly: true, wordBank: true, firstLetter: false },
+      spacing: { sentencePerLine: true, alternateColors: true, numberSentences: true },
+      qcm: q as never,
+      includeText: true,
+    });
+    const blanks = s.blocks.flatMap((b) => b.runs).filter((r) => r.blank);
+    expect(blanks.map((r) => r.text)).toEqual(['photosynthèse', 'plantes', 'chlorophylle']);
+    expect(blanks.every((r) => !r.color)).toBe(true);
+    expect(s.blocks.filter((b) => b.kind === 'box').length).toBe(1);
+    expect(s.blocks.filter((b) => b.kind === 'heading').map((b) => b.runs[0].text)).toEqual(['Le texte', 'Questions à choix multiple']);
+    expect(s.blocks.find((b) => b.doc)?.runs[0].text).toBe('1. ');
+  });
+  it('tout-en-un sans option : le texte seul', () => {
+    const s = buildComplet('Cours', COURS, {
+      keywords: null,
+      trous: { firstOnly: false, wordBank: true, firstLetter: false },
+      spacing: { sentencePerLine: false, alternateColors: false, numberSentences: false },
+      qcm: null,
+      includeText: true,
+    });
+    expect(s.blocks.map((b) => b.kind)).toEqual(['title', 'paragraph', 'paragraph', 'paragraph']);
   });
 });
