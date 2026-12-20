@@ -245,3 +245,48 @@ html[data-contrast='high'] button.primary { background: #000; color: #fff; }
 
 /* A− / A+ ne changent pas la taille de la fiche imprimée. */
 @media print { html { font-size: 100% !important; } }
+
+/* ---------- Mise en page commune NumEduc (comme PictoEduc, ExoEduc et Scan Manuscrit) ----------
+   Surtitre, grand titre, trait orange, étapes en pastilles, cartes blanches, pied de page. */
+.step-menu main > *, .step-doc main > * { max-width: 72rem; }
+.step-result main > .etapes { max-width: none; }
+.surtitre { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; color: #1b4f9c; font-weight: 700; margin: 0.4rem auto 0; }
+h1.hero { font-size: clamp(1.9rem, 4.5vw, 2.8rem); line-height: 1.15; font-weight: 900; margin: 0.2rem auto 0.5rem; color: var(--text); }
+.trait { display: block; width: 4.2rem; height: 0.3rem; border-radius: 1rem; background: linear-gradient(90deg, #f6a21e, #ef6a2c); margin: 0 auto 0.9rem 0; }
+.step-menu main > .trait, .step-doc main > .trait { margin-left: max(0px, calc((100% - 72rem) / 2)); }
+.intro { color: var(--muted); font-size: 1.08rem; margin: 0 auto 1.2rem; }
+
+.etapes { list-style: none; display: flex; gap: 0.5rem; padding: 0; margin: 0 auto 1rem; flex-wrap: wrap; }
+.etapes li { display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.8rem 0.3rem 0.35rem; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--muted); font-weight: 700; font-size: 0.92rem; }
+.etapes li > span { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--tint); color: var(--blue); }
+.etapes li.active { border-color: var(--blue); color: var(--blue); }
+.etapes li.active > span { background: var(--blue); color: #fff; }
+.etapes li.fait > span { background: var(--green); color: #fff; }
+
+.carte { background: #fff; border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 0.15rem 0.5rem rgb(42 29 69 / 6%), 0 0.75rem 1.75rem rgb(42 29 69 / 8%); padding: 1.3rem 1.4rem; margin-bottom: 1.2rem; }
+.carte-titre { font-size: 1.12rem; color: var(--blue); margin: 0 0 0.9rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.carte .cards { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.carte .cards .card { min-height: 0; padding: 1rem 1.1rem; box-shadow: none; border: 2px solid var(--line) !important; border-radius: 0.9rem; }
+.carte .cards .card:hover, .carte .cards .card.choisie { border-color: var(--blue) !important; background: color-mix(in srgb, var(--blue) 5%, #fff); }
+.carte .card-name { display: flex; align-items: center; gap: 0.5rem; font-size: 1.08rem; }
+.carte .card-icon { font-size: 1.5rem; line-height: 1; }
+.carte .drop { background: color-mix(in srgb, var(--blue) 4%, #fff); }
+
+/* Guide de démarrage : encadré orange, comme l'aide pas à pas d'ExoEduc */
+.guide { border-color: #f0802d; background: #fff8f0; box-shadow: none; }
+.guide h2 { color: #b4500f; }
+
+.pied { text-align: center; color: var(--muted); padding: 1.4rem; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.pied a { color: var(--blue); }
+
+@media (max-width: 480px) {
+  .carte { padding: 1rem; }
+  .carte .cards .card { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; }
+  .carte .cards .card .card-desc { flex-basis: auto; }
+}
+html[data-contrast='high'] .carte { border-width: 2px; }
+html[data-contrast='high'] .guide { border-color: #000; background: #fff; }
+html[data-contrast='high'] .guide h2, html[data-contrast='high'] .surtitre { color: #000; }
+@media print {
+  .surtitre, h1.hero, .trait, .intro, .etapes, .pied, .ne-entete { display: none !important; }
+}

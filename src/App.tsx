@@ -26,6 +26,12 @@ const inIframe = (() => {
 
 const fsSupported = typeof document !== 'undefined' && !!document.fullscreenEnabled;
 
+const ETAPES: { id: Step; nom: string }[] = [
+  { id: 'menu', nom: 'L’adaptation' },
+  { id: 'doc', nom: 'Le document' },
+  { id: 'result', nom: 'La fiche' },
+];
+
 const TAILLE_MIN = 87.5;
 const TAILLE_MAX = 150;
 const TAILLE_PAS = 12.5;
@@ -101,10 +107,10 @@ export default function App() {
               <span className="ne-sous">Textes adaptés par NumEduc</span>
             </span>
           </button>
-          <nav className="ne-onglets ne-etapes" aria-label="Étapes">
-            <span aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>
-            <span aria-current={step === 'doc' ? 'step' : undefined}>2. Document</span>
-            <span aria-current={step === 'result' ? 'step' : undefined}>3. Résultat</span>
+          <nav className="ne-onglets" aria-label="Sections de l’application">
+            <button type="button" aria-current="page" onClick={() => setStep('menu')}>
+              Application
+            </button>
           </nav>
           <span className="ne-espace" />
           <button
@@ -162,6 +168,28 @@ export default function App() {
       </header>
 
       <main>
+        {step !== 'result' && (
+          <>
+            <p className="surtitre">Cours ou exercice → fiche adaptée</p>
+            <h1 className="hero">Choisissez, déposez, adaptez.</h1>
+            <span className="trait" aria-hidden="true" />
+            <p className="intro">
+              Un texte de cours ou un exercice devient une fiche adaptée aux élèves à besoins particuliers : texte à trous, QCM ou lecture à voix haute.
+            </p>
+          </>
+        )}
+
+        <ol className="etapes" aria-label="Les étapes">
+          {ETAPES.map((e, i) => {
+            const actuelle = ETAPES.findIndex((x) => x.id === step);
+            return (
+              <li key={e.id} className={i === actuelle ? 'active' : i < actuelle ? 'fait' : undefined} aria-current={i === actuelle ? 'step' : undefined}>
+                <span aria-hidden="true">{i < actuelle ? '✓' : i + 1}</span> {e.nom}
+              </li>
+            );
+          })}
+        </ol>
+
         {step === 'menu' && (
           <>
             {aide && !guideFerme && (
@@ -178,44 +206,46 @@ export default function App() {
                 </button>
               </section>
             )}
-            <div className="titre-ligne">
-              <h1 className="page-title">Quelle adaptation voulez-vous faire ?</h1>
-              <Aide titre="Choisir l’adaptation">
-                Touchez une carte pour commencer. Vous pourrez changer d’adaptation plus tard sans perdre votre document.
-              </Aide>
-            </div>
-            <div className="cards">
-              {ADAPTATIONS.map((a) => (
-                <button
-                  type="button"
-                  key={a.id}
-                  className="card"
-                  onClick={() => {
-                    setChoice(a.id);
-                    setStep('doc');
-                  }}
-                >
-                  <span className="card-icon" aria-hidden>
-                    {a.icon}
-                  </span>
-                  <span className="card-name">{a.name}</span>
-                  <span className="card-desc">{a.description}</span>
-                </button>
-              ))}
-            </div>
+            <section className="carte">
+              <h2 className="carte-titre">
+                1. Quelle adaptation voulez-vous faire&nbsp;?
+                <Aide titre="Choisir l’adaptation">
+                  Touchez une carte pour commencer. Vous pourrez changer d’adaptation plus tard sans perdre votre document.
+                </Aide>
+              </h2>
+              <div className="cards">
+                {ADAPTATIONS.map((a) => (
+                  <button
+                    type="button"
+                    key={a.id}
+                    className={`card${a.id === choice ? ' choisie' : ''}`}
+                    onClick={() => {
+                      setChoice(a.id);
+                      setStep('doc');
+                    }}
+                  >
+                    <span className="card-name">
+                      <span className="card-icon" aria-hidden>
+                        {a.icon}
+                      </span>
+                      {a.name}
+                    </span>
+                    <span className="card-desc">{a.description}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
           </>
         )}
 
         {step === 'doc' && adaptation && (
-          <>
-            <div className="titre-ligne">
-              <h1 className="page-title">
-                {adaptation.icon} {adaptation.name} : votre document
-              </h1>
+          <section className="carte">
+            <h2 className="carte-titre">
+              2. Votre document pour « {adaptation.name} »
               <Aide titre="Ajouter le document">
                 Importez un fichier ou prenez la page en photo : le texte apparaît dans la grande zone. Relisez-le et corrigez les erreurs de lecture avant de cliquer sur « Adapter ».
               </Aide>
-            </div>
+            </h2>
             <DocInput doc={doc} onChange={setDoc} />
             <div className="row actions">
               <button type="button" onClick={() => setStep('menu')}>
@@ -232,7 +262,7 @@ export default function App() {
                 Adapter →
               </button>
             </div>
-          </>
+          </section>
         )}
 
         {step === 'result' && adaptation && (
@@ -242,7 +272,7 @@ export default function App() {
                 ← Document
               </button>
               <h1 className="page-title">
-                {adaptation.icon} {adaptation.name}
+                3. {adaptation.name}
               </h1>
               <Aide titre="Le résultat">
                 À gauche, les réglages ; à droite, la fiche. Relisez toujours la fiche avant de la donner à l’élève : vous pouvez la retoucher, puis l’imprimer ou l’exporter en Word.
@@ -263,6 +293,10 @@ export default function App() {
           </>
         )}
       </main>
+
+      <footer className="pied">
+        TextEduc, une application <a href="https://numeduc.fr/" target={inIframe ? '_top' : undefined}>NumEduc</a>
+      </footer>
     </div>
     </AideVisible.Provider>
   );

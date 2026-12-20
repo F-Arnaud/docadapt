@@ -2,6 +2,8 @@
 
 (anciennement NumAdapt ; le dépôt garde le nom « docadapt »)
 
+Mise en page commune aux applis NumEduc (PictoEduc, ExoEduc, Scan Manuscrit) : en-tête commun, surtitre, grand titre, trait orange, étapes en pastilles, cartes blanches et pied de page.
+
 TextEduc est hébergée chez **Cloudflare** (Workers « texteduc » et « texteduc-app »), comme les autres applis NumEduc.
 Les anciens projets Vercel ont été supprimés le 20/12/2026.
 
