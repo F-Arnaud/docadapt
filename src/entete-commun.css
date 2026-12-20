@@ -1,0 +1,209 @@
+/* En-tête commun des applications NumEduc (TextEduc, PictoEduc, ExoEduc, Scan Manuscrit).
+   Même fichier dans chaque appli : ne changer que --ne-c (couleur de l'appli).
+   Ordre : ← numeduc.fr · logo · onglets · (espace) · A− A+ Contraste ↺ · ? Aide · [Plein écran] */
+.ne-entete {
+  --ne-orange: #d96a00;
+  --ne-texte: #3a332c;
+  --ne-doux: #6b6259;
+  --ne-bord: #d9cfc2;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: #fffdf9;
+  border-bottom: 3px solid var(--ne-c);
+  font-family: inherit;
+  font-size: 1rem; /* tailles en em : même rendu dans toutes les applis, et suit A− / A+ */
+}
+.ne-entete .ne-barre {
+  display: flex;
+  flex-wrap: wrap; /* texte agrandi (A+) : passe à la ligne au lieu de déborder */
+  align-items: center;
+  gap: 0.6em 0.9em;
+  min-height: 4.25em;
+  padding: 0.55em 1.25em;
+  margin: 0;
+  max-width: none;
+}
+.ne-entete .ne-retour {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 2.5em;
+  padding: 0 0.9em;
+  border: 1.5px solid var(--ne-bord);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ne-texte);
+  font-weight: 700;
+  font-size: 0.95em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: none;
+}
+.ne-entete .ne-retour:hover { border-color: var(--ne-c); color: var(--ne-c); }
+.ne-entete .ne-marque {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ne-c);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  flex: none;
+  min-height: 0;
+  box-shadow: none;
+}
+.ne-entete .ne-marque:hover { color: var(--ne-c); background: none; }
+.ne-entete .ne-marque img,
+.ne-entete .ne-marque svg { width: 2.75em; height: 2.75em; flex: none; display: block; }
+.ne-entete .ne-nom {
+  display: block;
+  font-weight: 900;
+  font-size: 1.35em;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--ne-c);
+}
+.ne-entete .ne-nom em { font-style: normal; color: var(--ne-orange); }
+.ne-entete .ne-sous {
+  display: block;
+  margin-top: 0.1em;
+  font-size: 0.78em;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--ne-doux);
+}
+.ne-entete .ne-onglets { display: flex; align-items: stretch; gap: 0.25em; margin: 0 0 0 0.5em; padding: 0; list-style: none; }
+.ne-entete .ne-onglets > button,
+.ne-entete .ne-onglets > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75em;
+  margin: 0;
+  padding: 0 0.9em;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0.6em 0.6em 0 0;
+  background: none;
+  color: var(--ne-texte);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+.ne-entete .ne-onglets > button:hover { color: var(--ne-c); background: color-mix(in srgb, var(--ne-c) 6%, #fff); }
+.ne-entete .ne-onglets > [aria-current] {
+  color: var(--ne-c);
+  border-bottom-color: var(--ne-c);
+  background: color-mix(in srgb, var(--ne-c) 9%, #fff);
+}
+/* Étapes (TextEduc) : simple repère, non cliquable. */
+.ne-entete .ne-onglets.ne-etapes > span { cursor: default; font-weight: 600; color: var(--ne-doux); }
+.ne-entete .ne-onglets.ne-etapes > span[aria-current] { background: none; color: var(--ne-c); font-weight: 800; }
+.ne-entete .ne-espace { flex: 1 1 auto; }
+.ne-entete .ne-affichage {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding-right: 0.8em;
+  border-right: 1.5px solid #e4dbcf;
+}
+.ne-entete .ne-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  min-width: 2.5em;
+  min-height: 2.5em;
+  height: auto;
+  margin: 0;
+  padding: 0 0.8em;
+  border: 1.5px solid var(--ne-c);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ne-c);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.95em;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  flex: none;
+}
+.ne-entete .ne-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ne-c) 9%, #fff); color: var(--ne-c); }
+.ne-entete .ne-btn[aria-pressed='true'],
+.ne-entete .ne-btn[aria-current],
+.ne-entete .ne-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--ne-c); border-color: var(--ne-c); color: #fff; }
+.ne-entete .ne-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ne-entete .ne-btn svg { width: 1.1em; height: 1.1em; flex: none; }
+.ne-entete .ne-aa,
+.ne-entete .ne-mobile { display: none; }
+.ne-entete a:focus-visible,
+.ne-entete button:focus-visible { outline: 3px solid var(--ne-orange); outline-offset: 2px; }
+.ne-cache {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Téléphone et petite tablette : onglets sur une 2e ligne, réglages d'affichage derrière « Aa ». */
+@media (max-width: 52rem) {
+  .ne-entete { position: static; }
+  .ne-entete .ne-barre { flex-wrap: wrap; gap: 0.5em; padding: 0.5em 0.75em 0; min-height: 0; }
+  .ne-entete .ne-retour { width: 2.5em; padding: 0; justify-content: center; }
+  .ne-entete .ne-retour .ne-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ne-entete .ne-marque img,
+  .ne-entete .ne-marque svg { width: 2.25em; height: 2.25em; }
+  .ne-entete .ne-nom { font-size: 1.2em; }
+  .ne-entete .ne-sous { display: none; }
+  .ne-entete .ne-btn .ne-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ne-entete .ne-btn { padding: 0 0.6em; }
+  .ne-entete .ne-aa { display: inline-flex; }
+  .ne-entete .ne-mobile { display: inline; }
+  .ne-entete .ne-affichage {
+    display: none;
+    order: 20;
+    width: 100%;
+    flex-wrap: wrap;
+    padding: 0.5em 0 0.25em;
+    border: 0;
+  }
+  .ne-entete .ne-affichage.ouvert { display: flex; }
+  .ne-entete .ne-onglets {
+    order: 30;
+    width: 100%;
+    margin: 0;
+    overflow-x: auto;
+    border-top: 1px solid #eee5d9;
+    padding-top: 0.2em;
+  }
+  .ne-entete .ne-onglets > button,
+  .ne-entete .ne-onglets > span { padding: 0 0.7em; font-size: 0.95em; }
+}
+
+/* Contraste renforcé (html[data-contrast='high'], html.contraste, ou .ne-contraste sur l'en-tête). */
+html[data-contrast='high'] .ne-entete,
+html.contraste .ne-entete,
+.ne-entete.ne-contraste { --ne-c: #000; --ne-orange: #8a3a00; --ne-texte: #000; --ne-doux: #000; --ne-bord: #000; background: #fff; }
+html[data-contrast='high'] .ne-entete .ne-onglets > [aria-current],
+html.contraste .ne-entete .ne-onglets > [aria-current],
+.ne-entete.ne-contraste .ne-onglets > [aria-current] { background: #fff; text-decoration: underline; }
+@media print { .ne-entete { display: none; } }
+/* Dans une page de numeduc.fr (?integre) : seulement les onglets. */
+.ne-entete.ne-integre { position: static; background: transparent; border-bottom: 0; }
+.ne-entete.ne-integre .ne-retour,
+.ne-entete.ne-integre .ne-marque,
+.ne-entete.ne-integre .ne-aa,
+.ne-entete.ne-integre .ne-affichage { display: none; }
+.ne-entete.ne-integre .ne-onglets { margin-left: 0; }
