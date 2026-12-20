@@ -1,4 +1,5 @@
 // Worker « numadapt-app » (ancien nom) : app-numadapt.numeduc.fr renvoie vers app-texteduc.numeduc.fr.
+// Les appels /api sont relayés vers app-texteduc.numeduc.fr (TextEduc chez Cloudflare, plus Vercel).
 // Publication : npx wrangler deploy (dans ce dossier).
 {
   "name": "numadapt-app",
@@ -8,7 +9,7 @@
   "routes": [{ "pattern": "app-numadapt.numeduc.fr", "custom_domain": true }],
   "vars": {
     "NOUVELLE_ADRESSE": "https://app-texteduc.numeduc.fr",
-    "ORIGINE": "https://docadapt-zji1.vercel.app"
+    "ORIGINE": "https://app-texteduc.numeduc.fr"
   },
   "observability": { "enabled": true }
 }
