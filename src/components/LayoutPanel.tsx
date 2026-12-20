@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Aide } from './Aide';
 import { DEFAULT_LAYOUT, FONTS, type Layout } from '../lib/sheet';
 
@@ -5,6 +6,8 @@ interface Props {
   layout: Layout;
   onChange: (l: Layout) => void;
   open?: boolean;
+  /** Réglages de présentation du texte, affichés en premier. */
+  children?: ReactNode;
 }
 
 function Slider(p: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
@@ -18,16 +21,17 @@ function Slider(p: { label: string; value: number; min: number; max: number; ste
   );
 }
 
-export function LayoutPanel({ layout, onChange, open }: Props) {
+export function LayoutPanel({ layout, onChange, open, children }: Props) {
   const set = (patch: Partial<Layout>) => onChange({ ...layout, ...patch });
   return (
     <details className="panel" open={open}>
       <summary>
-        Mise en forme (police, taille, interlignage){' '}
-        <Aide titre="Mise en forme">
-          Réglez la police, la taille et les espacements pour faciliter la lecture. Les polices Lexend et OpenDyslexic aident souvent les élèves dyslexiques. Vos réglages sont gardés sur cet appareil.
+        <span aria-hidden="true">🎨</span> Présentation et mise en forme{' '}
+        <Aide titre="Présentation et mise en forme">
+          Une phrase par ligne, des numéros ou deux couleurs aèrent le texte. Réglez aussi la police, la taille et les espacements pour faciliter la lecture : le compteur de pages A4 se met à jour. Les polices Lexend et OpenDyslexic aident souvent les élèves dyslexiques. Vos réglages sont gardés sur cet appareil.
         </Aide>
       </summary>
+      {children}
       <label className="field">
         <span>Police</span>
         <select value={layout.font} onChange={(e) => set({ font: e.target.value })}>

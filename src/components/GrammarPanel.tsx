@@ -24,21 +24,21 @@ interface Props {
 export function GrammarPanel({ settings: g, onChange, status, progress, error, truncated, onRetry, noText }: Props) {
   const set = (patch: Partial<GrammarSettings>) => onChange({ ...g, ...patch });
   return (
-    <details className="panel" open={g.enabled}>
-      <summary>
-        Grammaire : nature et fonction des mots{' '}
+    <div className={`panel module${g.enabled ? ' actif' : ''}`}>
+      <div className="titre-ligne">
+        <label className="check module-titre">
+          <input type="checkbox" checked={g.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+          <span aria-hidden="true">🔤</span> Grammaire (nature et fonction)
+        </label>
         <Aide titre="Grammaire">
           Affiche sous chaque mot sa nature (nom, verbe…) et, si vous le voulez, sa fonction (sujet, COD…). En mode « au clic », l’élève touche un mot pour voir son étiquette. Vérifiez l’analyse avant de la donner.
         </Aide>
-      </summary>
-      <label className="check">
-        <input type="checkbox" checked={g.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Activer l’analyse grammaticale
-      </label>
-      <p className="beta" role="note">
-        ⚠️ En cours de développement : il peut y avoir des erreurs. Vérifiez l’analyse avant de la donner aux élèves.
-      </p>
+      </div>
       {g.enabled && (
-        <>
+        <div className="module-corps">
+          <p className="beta" role="note">
+            ⚠️ En cours de développement : il peut y avoir des erreurs. Vérifiez l’analyse avant de la donner aux élèves.
+          </p>
           <div className="row wrap">
             <label className="check">
               <input type="checkbox" checked={g.nature} onChange={(e) => set({ nature: e.target.checked })} /> Nature (classe grammaticale)
@@ -66,7 +66,7 @@ export function GrammarPanel({ settings: g, onChange, status, progress, error, t
               ))}
             </p>
           )}
-          {noText && <p className="hint">Cette fiche ne contient pas le texte du document : cochez « Mettre le texte avant les questions ».</p>}
+          {noText && <p className="hint">Cette fiche ne contient pas le texte du document : cochez « Garder le texte avant les questions ».</p>}
           {status === 'busy' && (
             <p className="progress status busy" role="status">
               Analyse en cours… {progress}
@@ -81,8 +81,8 @@ export function GrammarPanel({ settings: g, onChange, status, progress, error, t
             </p>
           )}
           {truncated && status === 'ready' && <p className="hint">Le texte est long : seul le début a été analysé.</p>}
-        </>
+        </div>
       )}
-    </details>
+    </div>
   );
 }

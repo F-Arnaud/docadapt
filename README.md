@@ -12,22 +12,23 @@ pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles d
 
 ## Le parcours
 
-1. **Choisir l'adaptation** dans le menu principal.
-2. **Fournir le document** : fichier Word (.docx, .doc), PDF, texte (.txt), photo d'une page, ou texte collé.
-   Le texte importé reste modifiable avant l'adaptation.
-3. **Obtenir la fiche adaptée**, la retoucher, puis l'**imprimer / enregistrer en PDF** ou l'**exporter en Word**.
-   Les fiches avec réponses ont une version élève et un corrigé.
+1. **Fournir le document** : fichier Word (.docx, .doc), PDF, texte (.txt), photo d'une page, ou texte collé.
+   Le texte importé reste modifiable.
+2. **Composer la fiche sur un seul écran** : on coche les options à gauche, la fiche se met à jour à droite,
+   avec le **nombre de pages A4** qu'elle prendra à l'impression. Puis on l'**imprime / enregistre en PDF**
+   ou on l'**exporte en Word**. Dès qu'il y a des trous ou des questions, il y a une version élève et un corrigé.
 
-## Les 3 adaptations
+## Les options (cumulables sur la même fiche)
 
-| Adaptation | Ce qu'elle fait | IA |
+| Option | Ce qu'elle fait | IA |
 | --- | --- | --- |
-| 🧩 Texte à trous | L'IA choisit les mots-clés du cours, qui deviennent des trous. Boîte à mots, première lettre, un seul trou par mot. On touche un mot pour ajouter ou retirer un trou. Bouton « Sans IA » de secours. | oui |
-| ✅ QCM et compréhension | Questions à choix multiple et questions ouvertes, texte joint ou non, corrigé. | oui |
-| 🔊 Écouter | Lecture à voix haute (tout le texte ou phrase par phrase, vitesse réglable), avec une mise en page aérée : une phrase par ligne, numérotation, alternance de deux couleurs. | non |
+| 🧩 Texte à trous | Les mots-clés du cours deviennent des trous. Boîte à mots, première lettre, un seul trou par mot. On touche un mot pour ajouter ou retirer un trou. Bouton « Choix rapide » de secours. | oui |
+| ✅ Questions et QCM | Questions à choix multiple et questions ouvertes après le texte (texte gardé ou non), corrigé. | oui |
+| 🔤 Grammaire | Nature et fonction sous les mots (bêta). | oui |
+| 🎨 Présentation et mise en forme | Une phrase par ligne, numérotation, deux couleurs ; police (Arial, Lexend, OpenDyslexic…), taille, interlignage et espacements. | non |
 
-Pour toutes les fiches, le panneau **Mise en forme** règle la police (Arial, Verdana, Lexend, OpenDyslexic…),
-la taille, l'interlignage et les espacements. Les réglages sont mémorisés sur l'appareil.
+Les options cochées et les réglages sont mémorisés sur l'appareil. Le compteur de pages met la fiche en page,
+invisible, à la largeur utile d'une feuille A4 (marges de 15 mm, comme à l'impression) et divise sa hauteur.
 
 ## Architecture
 

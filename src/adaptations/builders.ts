@@ -126,3 +126,61 @@ export function buildSpacing(title: string, text: string, o: SpacingOptions): Sh
   if (blocks.at(-1)?.runs.length === 0) blocks.pop();
   return { title, blocks };
 }
+
+export interface CompletOptions {
+  /** Mots à transformer en trous (null : pas de trous). */
+  keywords: string[] | null;
+  trous: TrousOptions;
+  spacing: SpacingOptions;
+  /** Questions à ajouter après le texte (null : pas de questions). */
+  qcm: QcmResult | null;
+  /** Afficher le texte (on peut ne garder que les questions). */
+  includeText: boolean;
+}
+
+/** Fiche « Tout-en-un » : texte aéré (avec ou sans trous), puis les questions. */
+export function buildComplet(title: string, text: string, o: CompletOptions): Sheet {
+  const blocks: Block[] = [block('title', t(title))];
+  const words = o.keywords ?? [];
+  const seen = new Set<string>();
+  const used: string[] = [];
+  const body: Block[] = [];
+  let n = 0;
+  if (o.includeText) {
+    for (const p of paragraphs(text)) {
+      const parts = o.spacing.sentencePerLine ? sentences(p) : [p];
+      for (const s of parts) {
+        const color = o.spacing.alternateColors ? ALT_COLORS[n % 2] : undefined;
+        n++;
+        let spans = words.length ? findSpans(s, words.map((value) => ({ value, tag: 'trou' }))) : [];
+        let prevEnd = -1;
+        spans = spans.filter((sp) => {
+          if (prevEnd >= 0 && !/[\p{L}\p{N}]/u.test(s.slice(prevEnd, sp.start))) return false;
+          if (o.trous.firstOnly) {
+            const k = norm(s.slice(sp.start, sp.end));
+            if (seen.has(k)) return false;
+            seen.add(k);
+          }
+          prevEnd = sp.end;
+          return true;
+        });
+        const runs: Run[] = [];
+        if (o.spacing.numberSentences && o.spacing.sentencePerLine) runs.push(t(`${n}. `, { bold: true, color }));
+        runs.push(
+          ...runsFromSpans(s, spans, (_, piece) => {
+            used.push(piece);
+            return { blank: true, hint: hintFor(piece, o.trous.firstLetter) };
+          }).map((r) => (color && !r.blank ? { ...r, color } : r)),
+        );
+        body.push(docBlock('paragraph', ...runs));
+      }
+      if (o.spacing.sentencePerLine) body.push(block('paragraph'));
+    }
+    if (body.at(-1)?.runs.length === 0) body.pop();
+  }
+  if (o.trous.wordBank && used.length) blocks.push(wordBank(used));
+  if (body.length && o.qcm) blocks.push(block('heading', t('Le texte')));
+  blocks.push(...body);
+  if (o.qcm) blocks.push(...buildQcm(title, text, o.qcm, { includeText: false }).blocks.slice(1));
+  return { title, blocks };
+}

@@ -23,7 +23,7 @@ img { display: block; }
 .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 /* Plein écran : l'appli occupe toute la largeur de la fenêtre */
 main { flex: 1; width: 100%; padding: 20px clamp(12px, 2.5vw, 32px) calc(32px + env(safe-area-inset-bottom)); }
-.step-menu main > *, .step-doc main > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+.step-doc main > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .grow { flex: 1; }
 .row { display: flex; gap: 8px; align-items: center; }
@@ -144,7 +144,7 @@ details.panel summary { cursor: pointer; font-weight: 600; }
 /* Smartphone et tablette */
 @media (max-width: 860px) {
   .workspace { grid-template-columns: 1fr; }
-  .options { position: static; max-height: none; }
+  .options { position: static; max-height: none; overflow: visible; }
   .crumbs { display: none; }
   .tool-label, .back-label { display: none; }
   .tool { padding: 6px 12px; }
@@ -248,12 +248,12 @@ html[data-contrast='high'] button.primary { background: #000; color: #fff; }
 
 /* ---------- Mise en page commune NumEduc (comme PictoEduc, ExoEduc et Scan Manuscrit) ----------
    Surtitre, grand titre, trait orange, étapes en pastilles, cartes blanches, pied de page. */
-.step-menu main > *, .step-doc main > * { max-width: 72rem; }
+.step-doc main > * { max-width: 72rem; }
 .step-result main > .etapes { max-width: none; }
 .surtitre { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; color: #1b4f9c; font-weight: 700; margin: 0.4rem auto 0; }
 h1.hero { font-size: clamp(1.9rem, 4.5vw, 2.8rem); line-height: 1.15; font-weight: 900; margin: 0.2rem auto 0.5rem; color: var(--text); }
 .trait { display: block; width: 4.2rem; height: 0.3rem; border-radius: 1rem; background: linear-gradient(90deg, #f6a21e, #ef6a2c); margin: 0 auto 0.9rem 0; }
-.step-menu main > .trait, .step-doc main > .trait { margin-left: max(0px, calc((100% - 72rem) / 2)); }
+.step-doc main > .trait { margin-left: max(0px, calc((100% - 72rem) / 2)); }
 .intro { color: var(--muted); font-size: 1.08rem; margin: 0 auto 1.2rem; }
 
 .etapes { list-style: none; display: flex; gap: 0.5rem; padding: 0; margin: 0 auto 1rem; flex-wrap: wrap; }
@@ -290,3 +290,30 @@ html[data-contrast='high'] .guide h2, html[data-contrast='high'] .surtitre { col
 @media print {
   .surtitre, h1.hero, .trait, .intro, .etapes, .pied, .ne-entete { display: none !important; }
 }
+
+/* ---------- Fiche tout-en-un : options à cocher et compteur de pages A4 ---------- */
+.options-intro { margin: 0 0 8px; font-weight: 700; color: var(--muted); }
+.panel.module { border: 2px solid transparent; transition: border-color .15s; }
+.panel.module.actif { border-color: var(--blue); }
+.panel.module .titre-ligne { justify-content: space-between; flex-wrap: nowrap; }
+.module-titre { font-weight: 800; font-size: 1.02rem; min-height: 40px; flex: 1; }
+.module-corps { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.module-corps > * + * { margin-top: 10px; }
+details.panel > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 800; }
+details.panel > summary .aide-bulle { margin-left: auto; }
+details.panel[open] > summary { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 4px; }
+.compteur-a4 { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--tint); color: var(--blue-dark); border: 1px solid var(--blue); font-size: 0.95rem; white-space: nowrap; }
+.compteur-a4 svg { width: 14px; height: 18px; }
+.compteur-a4 strong { font-size: 1.1rem; }
+.compteur-a4.long { background: #fff4e5; color: #8a4b00; border-color: #e0a040; }
+/* Copie invisible de la fiche, à la largeur utile d'une page A4, pour compter les pages. */
+.mesure-a4 { position: absolute; left: -10000px; top: 0; width: 180mm; visibility: hidden; pointer-events: none; }
+.mesure-a4 .sheet { padding: 0; }
+@media print { .mesure-a4 { display: none !important; } }
+/* Sur téléphone, les options passent avant la fiche : une barre collée en bas garde le compteur visible. */
+.options-pied { display: none; }
+@media (max-width: 860px) {
+  .options-pied { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 999px; background: var(--blue); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+  .result { scroll-margin-top: 80px; }
+}
+@media print { .options-pied { display: none !important; } }
