@@ -295,7 +295,8 @@ export default function App() {
       </main>
 
       <footer className="pied">
-        TextEduc, une application <a href="https://numeduc.fr/" target={inIframe ? '_top' : undefined}>NumEduc</a>
+        TextEduc, une application <a href="https://numeduc.fr/" target={inIframe ? '_top' : undefined}>NumEduc</a> ·{' '}
+        <a href="https://numeduc.fr/confidentialite#texteduc" target={inIframe ? '_top' : undefined}>Confidentialité</a>
       </footer>
     </div>
     </AideVisible.Provider>
