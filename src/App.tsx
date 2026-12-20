@@ -26,6 +26,10 @@ const inIframe = (() => {
 
 const fsSupported = typeof document !== 'undefined' && !!document.fullscreenEnabled;
 
+const TAILLE_MIN = 87.5;
+const TAILLE_MAX = 150;
+const TAILLE_PAS = 12.5;
+
 export default function App() {
   const [step, setStep] = useState<Step>('menu');
   const [choice, setChoice] = useState<AdaptationId | null>(null);
@@ -46,6 +50,24 @@ export default function App() {
     setAide(!aide);
   };
 
+  // Affichage (même principe que les autres applis NumEduc) : taille du texte et contraste, mémorisés sur l'appareil.
+  const [affichageOuvert, setAffichageOuvert] = useState(false);
+  const [taille, setTaille] = useState(() => {
+    const t = Number(localStorage.getItem('docadapt.taille'));
+    return t >= TAILLE_MIN && t <= TAILLE_MAX ? t : 100;
+  });
+  const [contraste, setContraste] = useState(() => localStorage.getItem('docadapt.contraste') === 'oui');
+  useEffect(() => {
+    const html = document.documentElement;
+    html.style.fontSize = taille === 100 ? '' : `${taille}%`;
+    if (contraste) html.setAttribute('data-contrast', 'high');
+    else html.removeAttribute('data-contrast');
+    localStorage.setItem('docadapt.taille', String(taille));
+    localStorage.setItem('docadapt.contraste', contraste ? 'oui' : 'non');
+  }, [taille, contraste]);
+  const changerTaille = (sens: -1 | 1) =>
+    setTaille((t) => Math.min(TAILLE_MAX, Math.max(TAILLE_MIN, t + sens * TAILLE_PAS)));
+
   // Plein écran du navigateur (il faut un geste de l'utilisateur : bouton dans la barre du haut).
   const [fs, setFs] = useState(false);
   useEffect(() => {
@@ -64,36 +86,79 @@ export default function App() {
   return (
     <AideVisible.Provider value={aide}>
     <div className={`app step-${step}`}>
-      <header className="topbar">
-        {!inIframe && (
-          <a className="back-site" href="https://numeduc.fr/">
-            ← <span className="back-label">numeduc.fr</span>
-            <span className="visually-hidden"> : retour au site</span>
-          </a>
-        )}
-        <button type="button" className="brand" onClick={() => setStep('menu')}>
-          <img src="/icon.svg" alt="" width={32} height={32} /> <span>Text<span className="brand-educ">Educ</span></span>
-        </button>
-        <nav className="crumbs" aria-label="Étapes">
-          <span className={step === 'menu' ? 'on' : ''} aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>
-          <span className={step === 'doc' ? 'on' : ''} aria-current={step === 'doc' ? 'step' : undefined}>2. Document</span>
-          <span className={step === 'result' ? 'on' : ''} aria-current={step === 'result' ? 'step' : undefined}>3. Résultat</span>
-        </nav>
-        <span className="grow" />
-        <button type="button" className="tool" aria-pressed={aide} onClick={basculerAide} title={aide ? 'Masquer les bulles d’aide' : 'Afficher les bulles d’aide'}>
-          <span aria-hidden>?</span> <span className="tool-label">Aide</span>
-        </button>
-        {fsSupported ? (
-          <button type="button" className="tool" aria-pressed={fs} onClick={basculerFs}>
-            <span aria-hidden>{fs ? '🗗' : '⛶'}</span> <span className="tool-label">{fs ? 'Quitter le plein écran' : 'Plein écran'}</span>
-          </button>
-        ) : (
-          inIframe && (
-            <a className="link small" href={window.location.href} target="_blank" rel="noopener">
-              Plein écran ↗
+      <header className="ne-entete">
+        <div className="ne-barre">
+          {!inIframe && (
+            <a className="ne-retour" href="https://numeduc.fr/">
+              <span aria-hidden="true">←</span> <span className="ne-txt">numeduc.fr</span>
+              <span className="ne-cache"> : retour au site</span>
             </a>
-          )
-        )}
+          )}
+          <button type="button" className="ne-marque" onClick={() => setStep('menu')}>
+            <img src="/icon.svg" alt="" width={44} height={44} />
+            <span>
+              <span className="ne-nom">Text<em>Educ</em></span>
+              <span className="ne-sous">Textes adaptés par NumEduc</span>
+            </span>
+          </button>
+          <nav className="ne-onglets ne-etapes" aria-label="Étapes">
+            <span aria-current={step === 'menu' ? 'step' : undefined}>1. Adaptation</span>
+            <span aria-current={step === 'doc' ? 'step' : undefined}>2. Document</span>
+            <span aria-current={step === 'result' ? 'step' : undefined}>3. Résultat</span>
+          </nav>
+          <span className="ne-espace" />
+          <button
+            type="button"
+            className="ne-btn ne-aa"
+            aria-expanded={affichageOuvert}
+            aria-controls="ne-affichage"
+            onClick={() => setAffichageOuvert((o) => !o)}
+          >
+            Aa<span className="ne-cache"> : réglages d’affichage</span>
+          </button>
+          <div id="ne-affichage" className={`ne-affichage${affichageOuvert ? ' ouvert' : ''}`} role="group" aria-label="Affichage">
+            <button type="button" className="ne-btn" onClick={() => changerTaille(-1)} disabled={taille <= TAILLE_MIN} aria-label="Diminuer la taille du texte">
+              A−
+            </button>
+            <button type="button" className="ne-btn" onClick={() => changerTaille(1)} disabled={taille >= TAILLE_MAX} aria-label="Agrandir la taille du texte">
+              A+
+            </button>
+            <button type="button" className="ne-btn" aria-pressed={contraste} onClick={() => setContraste((c) => !c)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" />
+              </svg>
+              Contraste
+            </button>
+            <button
+              type="button"
+              className="ne-btn"
+              title="Réinitialiser l’affichage"
+              onClick={() => {
+                setTaille(100);
+                setContraste(false);
+              }}
+            >
+              <span aria-hidden="true">↺</span>
+              <span className="ne-mobile" aria-hidden="true">Réinitialiser</span>
+              <span className="ne-cache">Réinitialiser l’affichage</span>
+            </button>
+          </div>
+          <button type="button" className="ne-btn" aria-pressed={aide} onClick={basculerAide} title={aide ? 'Masquer les bulles d’aide' : 'Afficher les bulles d’aide'}>
+            <span aria-hidden="true">?</span> <span className="ne-txt">Aide</span>
+          </button>
+          {fsSupported ? (
+            <button type="button" className="ne-btn" aria-pressed={fs} onClick={basculerFs}>
+              <span aria-hidden="true">{fs ? '🗗' : '⛶'}</span> <span className="ne-txt">{fs ? 'Quitter le plein écran' : 'Plein écran'}</span>
+            </button>
+          ) : (
+            inIframe && (
+              <a className="ne-btn" href={window.location.href} target="_blank" rel="noopener">
+                <span aria-hidden="true">↗</span> <span className="ne-txt">Plein écran</span>
+              </a>
+            )
+          )}
+        </div>
       </header>
 
       <main>

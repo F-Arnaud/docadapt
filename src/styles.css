@@ -225,3 +225,23 @@ button.primary { font-weight: 800; }
 .panel, .sheet-wrap, .guide { border-radius: 1rem; }
 h1, h2, h3, .page-title { font-weight: 800; }
 @media print { body { background-image: none; } }
+
+/* En-tête commun NumEduc (voir entete-commun.css) : couleur de TextEduc. */
+.ne-entete { --ne-c: var(--blue); padding-top: env(safe-area-inset-top); }
+.ne-entete .ne-marque img { border-radius: 0.7rem; }
+
+/* Contraste renforcé (bouton « Contraste » de l'en-tête). La fiche garde ses propres couleurs. */
+html[data-contrast='high'] {
+  --blue: #000;
+  --blue-dark: #000;
+  --tint: #fff;
+  --text: #000;
+  --muted: #000;
+  --line: #000;
+  --bg: #fff;
+}
+html[data-contrast='high'] body { background-image: none; }
+html[data-contrast='high'] button.primary { background: #000; color: #fff; }
+
+/* A− / A+ ne changent pas la taille de la fiche imprimée. */
+@media print { html { font-size: 100% !important; } }

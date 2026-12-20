@@ -8,6 +8,7 @@ import '@fontsource/lexend/700.css';
 import '@fontsource/opendyslexic/400.css';
 import '@fontsource/opendyslexic/700.css';
 import './styles.css';
+import './entete-commun.css';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 
