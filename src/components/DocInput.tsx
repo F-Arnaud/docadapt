@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react';
 import { Aide } from './Aide';
+import { Cadrage } from './Cadrage';
+import { FenetreQR } from './FenetreQR';
+import { ConseilsPhoto } from './PageTelephone';
+import { ocr } from '../lib/api';
 import { cleanText, importFile } from '../lib/importFile';
+import { chargerImage } from '../lib/photo';
+import { surOrdinateur } from '../lib/relais';
 
 export interface Doc {
   title: string;
@@ -27,9 +33,49 @@ export function DocInput({ doc, onChange }: Props) {
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
+  // Photo à cadrer (même fonctionnement que Scan Manuscrit), fenêtre du QR code sur ordinateur.
+  const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
+  const [qr, setQr] = useState(false);
+  const [lecture, setLecture] = useState(false);
+
+  async function ouvrirPhoto(f: Blob) {
+    setError('');
+    setStatus('');
+    try {
+      setPhoto(await chargerImage(f));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Lit le texte de la page redressée ; il s'ajoute à la suite s'il y avait déjà un texte (page suivante). */
+  async function lirePhoto(dataUrl: string) {
+    setLecture(true);
+    setError('');
+    setStatus('Lecture du texte de la photo… quelques secondes.');
+    try {
+      const text = cleanText((await ocr(dataUrl)).text).normalize('NFC');
+      if (!text.trim()) throw new Error('Aucun texte n’a été trouvé sur cette photo.');
+      const suite = !!doc.text.trim();
+      onChange({ title: doc.title || guessTitle(text, 'Photo'), text: suite ? `${doc.text.trimEnd()}\n\n${text}` : text });
+      setPhoto(null);
+      setStatus(suite ? 'Texte de la photo ajouté à la suite. Relisez-le et corrigez les mots mal lus.' : 'Texte de la photo lu. Relisez-le et corrigez les mots mal lus.');
+    } catch (e) {
+      setStatus('');
+      setError(`${e instanceof Error ? e.message : String(e)} Vérifiez la connexion, puis réessayez.`);
+    } finally {
+      setLecture(false);
+    }
+  }
+
+  const prendrePhoto = () => {
+    if (surOrdinateur()) setQr(true);
+    else camRef.current?.click();
+  };
 
   async function handle(file: File | undefined) {
     if (!file) return;
+    if (file.type.startsWith('image/')) return ouvrirPhoto(file);
     setError('');
     setStatus('Lecture…');
     try {
@@ -46,6 +92,23 @@ export function DocInput({ doc, onChange }: Props) {
 
   return (
     <section className="doc-input">
+      {qr && (
+        <FenetreQR
+          onPhoto={(b) => {
+            setQr(false);
+            ouvrirPhoto(b);
+          }}
+          onLocal={() => {
+            setQr(false);
+            camRef.current?.click();
+          }}
+          onFermer={() => setQr(false)}
+        />
+      )}
+      {photo ? (
+        <Cadrage photo={photo} occupe={lecture} onLire={lirePhoto} onAutrePhoto={() => setPhoto(null)} />
+      ) : (
+      <>
       <div
         className={`drop ${drag ? 'drag' : ''}`}
         onDragOver={(e) => {
@@ -62,15 +125,15 @@ export function DocInput({ doc, onChange }: Props) {
         <p className="titre-ligne center">
           Glissez un fichier ici, ou :
           <Aide titre="Importer">
-            « Choisir un fichier » accepte Word, PDF et texte. « Prendre en photo » utilise l’appareil photo de la tablette ou du téléphone : cadrez bien la page, à plat et sans reflet.
+            « Prendre une photo » utilise l’appareil photo du téléphone ou de la tablette ; sur ordinateur, un QR code permet de prendre la photo avec le téléphone, elle arrive ici toute seule. Vous recadrez ensuite la page avant la lecture du texte. « Choisir un fichier » accepte Word, PDF, texte et images.
           </Aide>
         </p>
         <div className="row wrap">
+          <button type="button" className="primary" onClick={prendrePhoto}>
+            📷 Prendre une photo
+          </button>
           <button type="button" className="primary" onClick={() => fileRef.current?.click()}>
             📄 Choisir un fichier
-          </button>
-          <button type="button" onClick={() => camRef.current?.click()}>
-            📷 Prendre en photo
           </button>
         </div>
         <p className="hint">Word (.docx, .doc), PDF, texte (.txt) ou photo d'une page.</p>
@@ -96,6 +159,9 @@ export function DocInput({ doc, onChange }: Props) {
           }}
         />
       </div>
+      {!doc.text && <ConseilsPhoto />}
+      </>
+      )}
       {status && (
         <p className="status" role="status">
           {status}

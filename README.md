@@ -14,6 +14,10 @@ pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles d
 
 1. **Fournir le document** : fichier Word (.docx, .doc), PDF, texte (.txt), photo d'une page, ou texte collé.
    Le texte importé reste modifiable.
+   **Photo** : même fonctionnement que Scan Manuscrit. Les quatre coins de la feuille sont repérés, on peut les déplacer,
+   tourner la photo et améliorer la lisibilité, puis la page est redressée avant la lecture du texte. Sur ordinateur,
+   « Prendre une photo » affiche un QR code : la photo prise au téléphone arrive toute seule (relais `/api/photo/relais`,
+   Durable Object `RelaisPhoto` dans `cloudflare/relais.ts`, photo effacée dès qu'elle est relevée).
 2. **Composer la fiche sur un seul écran** : on coche les options à gauche, la fiche se met à jour à droite,
    avec le **nombre de pages A4** qu'elle prendra à l'impression. Puis on l'**imprime / enregistre en PDF**
    ou on l'**exporte en Word**. Dès qu'il y a des trous ou des questions, il y a une version élève et un corrigé.
