@@ -10,6 +10,7 @@ import { download, exportDocx, safeName } from '../lib/exportDocx';
 import type { Layout, Sheet } from '../lib/sheet';
 import { guessKeywords, norm, withoutProperNouns } from '../lib/text';
 import { buildComplet, type SpacingOptions, type TrousOptions } from './builders';
+import { FeuillesA4 } from '../components/FeuillesA4';
 import { PageCounter } from '../components/PageCounter';
 import type { Doc } from '../components/DocInput';
 
@@ -287,7 +288,7 @@ export function Workspace({ doc, layout, onLayout }: Props) {
             </>
           )}
           <span className="grow" />
-          <PageCounter sheet={shownSheet} layout={layout} answers={showAnswers} grammar={grammarView} onPages={setPages} />
+          <PageCounter pages={pages} />
           <button type="button" onClick={() => window.print()}>
             🖨️ Imprimer / PDF
           </button>
@@ -310,7 +311,12 @@ export function Workspace({ doc, layout, onLayout }: Props) {
           </p>
         )}
         <div className="sheet-wrap">
-          <SheetView sheet={shownSheet} layout={layout} answers={showAnswers} onWord={showAnswers || (grammarView && gram.mode === 'clic') ? undefined : onWord} grammar={grammarView} />
+          <FeuillesA4
+            deps={[shownSheet, layout, showAnswers, grammarOn, labels, gram.nature, gram.fonction, gram.mode, revealed]}
+            onPages={setPages}
+          >
+            <SheetView sheet={shownSheet} layout={layout} answers={showAnswers} onWord={showAnswers || (grammarView && gram.mode === 'clic') ? undefined : onWord} grammar={grammarView} />
+          </FeuillesA4>
         </div>
       </section>
     </div>
