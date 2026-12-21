@@ -317,3 +317,27 @@ details.panel[open] > summary { border-bottom: 1px solid var(--line); padding-bo
   .result { scroll-margin-top: 80px; }
 }
 @media print { .options-pied { display: none !important; } }
+
+/* ---------- Photo d'une page (même fonctionnement que Scan Manuscrit) ---------- */
+.conseils { margin: 0; padding-left: 1.2rem; color: var(--muted); line-height: 1.6; }
+.cadrage h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.cadrage .hint { margin: 0 0 10px; }
+.zone-cadrage { position: relative; background: #3a3346; border-radius: 10px; display: grid; place-items: center; padding: .8rem; touch-action: none; }
+.zone-cadrage canvas { max-width: 100%; max-height: 65vh; display: block; }
+.poignee { position: absolute; width: 34px; height: 34px; min-height: 0; margin: -17px 0 0 -17px; padding: 0; border-radius: 50%; border: 3px solid #fff; background: #f0802d; box-shadow: 0 1px 6px #0008; cursor: grab; touch-action: none; }
+.poignee:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.barre-cadrage { margin-top: 10px; align-items: center; }
+.fenetre { position: fixed; inset: 0; background: #1f16366b; display: grid; place-items: center; z-index: 60; padding: 1rem; }
+.fenetre-boite { background: #fff; border-radius: 1rem; box-shadow: 0 8px 30px rgba(0,0,0,.2); padding: 1.3rem 1.4rem; width: min(26rem, 100%); border: 2px solid var(--blue); max-height: calc(100vh - 2rem); overflow: auto; }
+.fenetre-titre { font-weight: 800; font-size: 1.15rem; margin: 0 0 .5rem; color: var(--blue); }
+.qr-etapes { margin: 0 0 .8rem; padding-left: 1.3rem; line-height: 1.5; }
+.qr-zone { display: grid; place-items: center; background: #fff; border-radius: 10px; padding: .5rem; }
+.qr-zone canvas { width: 264px; height: 264px; max-width: 100%; image-rendering: pixelated; }
+.qr-etat { font-weight: 700; margin: .7rem 0; }
+.qr-etat.ok { color: var(--green); }
+.qr-etat.erreur { color: #b42318; }
+.qr-boutons { justify-content: flex-end; }
+.page-telephone { max-width: 32rem; margin: 0 auto; }
+.tel-carte { text-align: center; margin-bottom: 1rem; }
+.tel-carte .big { font-size: 1.25rem; padding: 1rem 1.8rem; }
+.tel-carte p { margin: 12px 0 0; }

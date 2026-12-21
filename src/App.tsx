@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Workspace } from './adaptations/Workspace';
 import { Aide, AideVisible } from './components/Aide';
 import { DocInput, type Doc } from './components/DocInput';
+import { PageTelephone } from './components/PageTelephone';
+import { codeRelaisDeLaPage } from './lib/relais';
 import { DEFAULT_LAYOUT, type Layout } from './lib/sheet';
 
 type Step = 'doc' | 'result';
@@ -35,6 +37,8 @@ const TAILLE_MAX = 150;
 const TAILLE_PAS = 12.5;
 
 export default function App() {
+  // Page ouverte par le QR code de l'ordinateur : le téléphone ne sert qu'à prendre la photo.
+  const [codeTel] = useState(codeRelaisDeLaPage);
   const [step, setStep] = useState<Step>('doc');
   const [doc, setDoc] = useState<Doc>(() => load('docadapt.doc', { title: '', text: '' }));
   const [layout, setLayout] = useState<Layout>(() => load('docadapt.layout', DEFAULT_LAYOUT));
@@ -87,7 +91,7 @@ export default function App() {
 
   return (
     <AideVisible.Provider value={aide}>
-    <div className={`app step-${step}`}>
+    <div className={`app ${codeTel ? 'step-doc' : `step-${step}`}`}>
       <header className="ne-entete">
         <div className="ne-barre">
           {!inIframe && (
@@ -164,6 +168,10 @@ export default function App() {
       </header>
 
       <main>
+        {codeTel ? (
+          <PageTelephone code={codeTel} />
+        ) : (
+        <>
         {step !== 'result' && (
           <>
             <p className="surtitre">Cours ou exercice → fiche adaptée</p>
@@ -238,6 +246,8 @@ export default function App() {
             </div>
             <Workspace key={doc.text.length} doc={doc} layout={layout} onLayout={setLayout} />
           </>
+        )}
+        </>
         )}
       </main>
 

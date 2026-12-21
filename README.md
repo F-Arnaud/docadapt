@@ -14,6 +14,10 @@ pour les élèves ayant un PAP (dyslexie, dysorthographie, dyspraxie, troubles d
 
 1. **Fournir le document** : fichier Word (.docx, .doc), PDF, texte (.txt), photo d'une page, ou texte collé.
    Le texte importé reste modifiable.
+   **Photo** : même fonctionnement que Scan Manuscrit. Les quatre coins de la feuille sont repérés, on peut les déplacer,
+   tourner la photo et améliorer la lisibilité, puis la page est redressée avant la lecture du texte. Sur ordinateur,
+   « Prendre une photo » affiche un QR code : la photo prise au téléphone arrive toute seule (relais `/api/photo/relais`,
+   Durable Object `RelaisPhoto` dans `cloudflare/relais.ts`, photo effacée dès qu'elle est relevée).
 2. **Composer la fiche sur un seul écran** : on coche les options à gauche, la fiche se met à jour à droite,
    avec le **nombre de pages A4** qu'elle prendra à l'impression. Puis on l'**imprime / enregistre en PDF**
    ou on l'**exporte en Word**. Dès qu'il y a des trous ou des questions, il y a une version élève et un corrigé.
@@ -61,7 +65,7 @@ Un seul Worker (`cloudflare/worker.ts`, réglages dans `wrangler.jsonc`) sert le
 - Réglages facultatifs (variables ou secrets) : `MISTRAL_MODEL`, `MISTRAL_QCM_MODEL`, `MISTRAL_GRAMMAR_MODEL`.
 - Contrôle testeurs : `cloudflare/acces-testeurs.js` (copie de `numeduc/src/acces-testeurs.js`), interrupteur sur numeduc.fr/testeur-admin.
 
-Limite : un fichier envoyé à l'OCR ne doit pas dépasser environ 3 Mo.
+Limite : une photo est réduite dans le navigateur (2400 px, JPEG) avant l'OCR ; un PDF scanné ne doit pas dépasser environ 10 Mo.
 
 
 ### Installer sur smartphone

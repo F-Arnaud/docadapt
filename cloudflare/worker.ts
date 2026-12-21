@@ -13,6 +13,10 @@ import ocr from '../api/ocr.js';
 import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
 import { verifierAcces } from './acces-testeurs.js';
+import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
+
+// Durable Object du relais photo ordinateur ↔ téléphone.
+export { RelaisPhoto } from './relais';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -22,6 +26,8 @@ interface Env {
   MISTRAL_MODEL?: string;
   MISTRAL_QCM_MODEL?: string;
   MISTRAL_GRAMMAR_MODEL?: string;
+  /** Relais de la photo prise au téléphone vers l'ordinateur (cloudflare/relais.ts). */
+  RELAIS_PHOTO?: DONamespace;
 }
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
@@ -87,6 +93,9 @@ export default {
     if (refus) return refus;
 
     const url = new URL(request.url);
+    if (url.pathname === PREFIXE_RELAIS || url.pathname.startsWith(PREFIXE_RELAIS + '/')) {
+      return handleRelais(request, env.RELAIS_PHOTO, url);
+    }
     if (url.pathname.startsWith('/api/')) {
       const handler = API[url.pathname.slice(5).replace(/\/$/, '')];
       if (!handler) return json(404, { error: 'Adresse inconnue.' });
