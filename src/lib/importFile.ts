@@ -14,6 +14,38 @@ const readDataUrl = (f: File) =>
     r.readAsDataURL(f);
   });
 
+/**
+ * Photo du téléphone : souvent 4 à 12 Mo. On la réduit (côté le plus long 2400 px, JPEG)
+ * avant la reconnaissance du texte, ce qui suffit pour une page et passe sous la limite d'envoi.
+ */
+export async function imageDataUrl(file: File, maxSide = 2400, quality = 0.85): Promise<string> {
+  try {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      if (scale === 1 && file.size < 1_500_000 && /jpe?g|png|webp/.test(file.type)) return await readDataUrl(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', quality);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    // Image que le navigateur ne sait pas ouvrir : on l'envoie telle quelle.
+    return readDataUrl(file);
+  }
+}
+
 async function pdfText(buf: ArrayBuffer): Promise<string> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
@@ -82,8 +114,10 @@ export async function importFile(file: File, onStatus: (s: string) => void): Pro
     return { name, text: (await ocr(await readDataUrl(file))).text, via: 'ocr' };
   }
   if (file.type.startsWith('image/')) {
+    onStatus('Préparation de la photo…');
+    const dataUrl = await imageDataUrl(file);
     onStatus("Reconnaissance du texte de l'image (OCR)…");
-    return { name, text: (await ocr(await readDataUrl(file))).text, via: 'ocr' };
+    return { name, text: (await ocr(dataUrl)).text, via: 'ocr' };
   }
   if (ext === 'doc' || ext === 'odt' || ext === 'rtf') {
     onStatus('Conversion du document…');

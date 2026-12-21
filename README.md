@@ -61,7 +61,7 @@ Un seul Worker (`cloudflare/worker.ts`, réglages dans `wrangler.jsonc`) sert le
 - Réglages facultatifs (variables ou secrets) : `MISTRAL_MODEL`, `MISTRAL_QCM_MODEL`, `MISTRAL_GRAMMAR_MODEL`.
 - Contrôle testeurs : `cloudflare/acces-testeurs.js` (copie de `numeduc/src/acces-testeurs.js`), interrupteur sur numeduc.fr/testeur-admin.
 
-Limite : un fichier envoyé à l'OCR ne doit pas dépasser environ 3 Mo.
+Limite : une photo est réduite dans le navigateur (2400 px, JPEG) avant l'OCR ; un PDF scanné ne doit pas dépasser environ 10 Mo.
 
 
 ### Installer sur smartphone
