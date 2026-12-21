@@ -14,6 +14,7 @@ import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
 import { verifierAcces } from './acces-testeurs.js';
 import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
+import { brancherCompteur } from '../api/_lib/compteur-budget.js';
 
 // Durable Object du relais photo ordinateur ↔ téléphone.
 export { RelaisPhoto } from './relais';
@@ -26,6 +27,9 @@ interface Env {
   MISTRAL_MODEL?: string;
   MISTRAL_QCM_MODEL?: string;
   MISTRAL_GRAMMAR_MODEL?: string;
+  /** Base D1 « numeduc-budget » : compteur Mistral du tableau de bord Budget de numeduc.fr. */
+  BUDGET?: unknown;
+  COMPTEUR_CLE?: string;
   /** Relais de la photo prise au téléphone vers l'ordinateur (cloudflare/relais.ts). */
   RELAIS_PHOTO?: DONamespace;
 }
@@ -49,6 +53,7 @@ function json(status: number, body: unknown): Response {
 }
 
 async function appelerApi(handler: Handler, request: Request, env: Env): Promise<Response> {
+  brancherCompteur(env);
   // Les fonctions de api/ lisent leurs réglages dans process.env (comme sur Vercel).
   const pe = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
   if (pe) for (const k of VARIABLES) if (env[k]) pe[k] = env[k];

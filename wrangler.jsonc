@@ -26,6 +26,12 @@
   "durable_objects": { "bindings": [{ "name": "RELAIS_PHOTO", "class_name": "RelaisPhoto" }] },
   "migrations": [{ "tag": "relais-photo-v1", "new_sqlite_classes": ["RelaisPhoto"] }],
   "observability": { "enabled": true },
+  // Tableau de bord Budget de numeduc.fr : compteur des appels Mistral (api/_lib/compteur-budget.ts),
+  // sous le nom de la clé Mistral.
+  "vars": { "COMPTEUR_CLE": "numadapt-web" },
+  "d1_databases": [
+    { "binding": "BUDGET", "database_name": "numeduc-budget", "database_id": "7ecf097b-4993-4474-bc35-08afdbcdd959" }
+  ],
   "env": {
     // Version Play Store : même code, sa propre adresse et sa propre clé Mistral.
     // Pas d'espace TESTEURS : elle reste ouverte.
@@ -33,7 +39,11 @@
       "name": "texteduc-app",
       "routes": [{ "pattern": "app-texteduc.numeduc.fr", "custom_domain": true }],
       "durable_objects": { "bindings": [{ "name": "RELAIS_PHOTO", "class_name": "RelaisPhoto" }] },
-      "migrations": [{ "tag": "relais-photo-v1", "new_sqlite_classes": ["RelaisPhoto"] }]
+      "migrations": [{ "tag": "relais-photo-v1", "new_sqlite_classes": ["RelaisPhoto"] }],
+      "vars": { "COMPTEUR_CLE": "numadapt-app" },
+      "d1_databases": [
+        { "binding": "BUDGET", "database_name": "numeduc-budget", "database_id": "7ecf097b-4993-4474-bc35-08afdbcdd959" }
+      ]
     }
   }
 }

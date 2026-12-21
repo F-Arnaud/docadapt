@@ -1,5 +1,6 @@
 import { HttpError } from './http.js';
 import { messageText, parseModelJson } from './json.js';
+import { compterMistral } from './compteur-budget.js';
 
 const BASE = 'https://api.mistral.ai/v1';
 
@@ -45,7 +46,10 @@ async function call(path: string, payload: unknown, timeoutMs = 0): Promise<any>
     if (r.status === 429) throw new HttpError(429, 'Trop de demandes en ce moment, réessayez dans un instant.');
     throw new HttpError(502, `TextEduc a rencontré une erreur (${r.status}), réessayez.`);
   }
-  return r.json();
+  const out = await r.json();
+  // Tableau de bord Budget de numeduc.fr : jetons et pages consommés (sans effet hors Cloudflare).
+  await compterMistral(path, payload, out);
+  return out;
 }
 
 /** OCR d'un PDF scanné, d'une image ou d'un document bureautique, renvoyé en texte brut. */

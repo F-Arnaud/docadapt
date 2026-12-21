@@ -1,0 +1,64 @@
+/**
+ * Compteur de consommation des API d'IA pour le tableau de bord Budget de numeduc.fr (/admin/budget).
+ *
+ * Après chaque réponse réussie de Mistral, ajoute ses jetons (ou ses pages d'OCR) à la ligne du jour
+ * dans la base D1 « numeduc-budget » (binding BUDGET), sous la clé COMPTEUR_CLE (ex. « exoeduc-web »).
+ * Le coût en euros est calculé à l'affichage, avec les prix des réglages du tableau de bord.
+ * Sans binding BUDGET (tests, développement), ne fait rien. Une erreur d'écriture ne bloque jamais l'appli.
+ * Même fichier dans ExoEduc et docadapt (TextEduc), version JS dans numeduc-pictos ; table décrite
+ * dans numeduc/src/budget.js.
+ */
+interface D1Like {
+  prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown> }; run(): Promise<unknown> };
+}
+
+let base: D1Like | null = null;
+let cle = "";
+let tablePrete = false;
+
+/** À appeler au début de chaque requête du Worker. */
+export function brancherCompteur(env: { BUDGET?: unknown; COMPTEUR_CLE?: string }): void {
+  base = (env.BUDGET as D1Like) || null;
+  cle = (env.COMPTEUR_CLE || "").slice(0, 80);
+}
+
+function jourParis(): string {
+  return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** Ajoute une requête à la ligne du jour (source, clé, modèle). */
+export async function compterConso(source: string, modele: string, entree: number, sortie: number, unites: number): Promise<void> {
+  if (!base || !cle) return;
+  try {
+    if (!tablePrete) {
+      await base.prepare(
+        `CREATE TABLE IF NOT EXISTS conso (jour TEXT NOT NULL, source TEXT NOT NULL, projet TEXT NOT NULL, modele TEXT NOT NULL,
+          requetes INTEGER NOT NULL DEFAULT 0, tokens_entree INTEGER NOT NULL DEFAULT 0, tokens_sortie INTEGER NOT NULL DEFAULT 0,
+          unites INTEGER NOT NULL DEFAULT 0, maj TEXT, PRIMARY KEY (jour, source, projet, modele))`,
+      ).run();
+      tablePrete = true;
+    }
+    const n = (v: number) => Math.max(0, Math.round(Number(v) || 0));
+    await base
+      .prepare(
+        `INSERT INTO conso (jour, source, projet, modele, requetes, tokens_entree, tokens_sortie, unites, maj)
+         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)
+         ON CONFLICT (jour, source, projet, modele) DO UPDATE SET requetes = requetes + 1,
+           tokens_entree = tokens_entree + excluded.tokens_entree, tokens_sortie = tokens_sortie + excluded.tokens_sortie,
+           unites = unites + excluded.unites, maj = excluded.maj`,
+      )
+      .bind(jourParis(), source, cle, modele.slice(0, 80), n(entree), n(sortie), n(unites), new Date().toISOString())
+      .run();
+  } catch (e) {
+    console.warn("compteur_budget", String(e));
+  }
+}
+
+/** Compte une réponse Mistral (chemin de l'API, corps envoyé, réponse JSON reçue). */
+export async function compterMistral(chemin: string, envoye: unknown, recu: unknown): Promise<void> {
+  if (!base || !cle || !recu || typeof recu !== "object") return;
+  const r = recu as { model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number }; usage_info?: { pages_processed?: number }; pages?: unknown[] };
+  const modele = String((envoye as { model?: string } | null)?.model || r.model || "inconnu");
+  const pages = chemin.startsWith("/ocr") ? (r.usage_info?.pages_processed ?? (Array.isArray(r.pages) ? r.pages.length : 0)) : 0;
+  await compterConso("mistral", modele, r.usage?.prompt_tokens || 0, r.usage?.completion_tokens || 0, pages);
+}
