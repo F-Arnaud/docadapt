@@ -53,7 +53,7 @@ function json(status: number, body: unknown): Response {
 }
 
 async function appelerApi(handler: Handler, request: Request, env: Env): Promise<Response> {
-  brancherCompteur(env);
+  brancherCompteur(env, request.headers.get('X-NumEduc-Compteur'));
   // Les fonctions de api/ lisent leurs réglages dans process.env (comme sur Vercel).
   const pe = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
   if (pe) for (const k of VARIABLES) if (env[k]) pe[k] = env[k];

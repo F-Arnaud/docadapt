@@ -14,12 +14,22 @@ interface D1Like {
 
 let base: D1Like | null = null;
 let cle = "";
+let compterRequetes = true;
 let tablePrete = false;
 
+/**
+ * Appels faits pour le compte d'une autre appli NumEduc (en-tête X-NumEduc-Compteur) : les jetons vont
+ * à sa clé et aucune génération TextEduc n'est comptée, pour ne pas compter deux fois (demande d'Arnaud,
+ * 22/12/2026). Seules les clés de cette liste sont acceptées.
+ */
+const CLES_APPELANTES = ["fluxeduc-via-texteduc"];
+
 /** À appeler au début de chaque requête du Worker. */
-export function brancherCompteur(env: { BUDGET?: unknown; COMPTEUR_CLE?: string }): void {
+export function brancherCompteur(env: { BUDGET?: unknown; COMPTEUR_CLE?: string }, appelant?: string | null): void {
   base = (env.BUDGET as D1Like) || null;
-  cle = (env.COMPTEUR_CLE || "").slice(0, 80);
+  const pourAutre = !!appelant && CLES_APPELANTES.includes(appelant);
+  cle = (pourAutre ? (appelant as string) : env.COMPTEUR_CLE || "").slice(0, 80);
+  compterRequetes = !pourAutre;
 }
 
 function jourParis(): string {
@@ -42,12 +52,12 @@ export async function compterConso(source: string, modele: string, entree: numbe
     await base
       .prepare(
         `INSERT INTO conso (jour, source, projet, modele, requetes, tokens_entree, tokens_sortie, unites, maj)
-         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)
-         ON CONFLICT (jour, source, projet, modele) DO UPDATE SET requetes = requetes + 1,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (jour, source, projet, modele) DO UPDATE SET requetes = requetes + excluded.requetes,
            tokens_entree = tokens_entree + excluded.tokens_entree, tokens_sortie = tokens_sortie + excluded.tokens_sortie,
            unites = unites + excluded.unites, maj = excluded.maj`,
       )
-      .bind(jourParis(), source, cle, modele.slice(0, 80), n(entree), n(sortie), n(unites), new Date().toISOString())
+      .bind(jourParis(), source, cle, modele.slice(0, 80), compterRequetes ? 1 : 0, n(entree), n(sortie), n(unites), new Date().toISOString())
       .run();
   } catch (e) {
     console.warn("compteur_budget", String(e));
