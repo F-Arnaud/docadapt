@@ -22,7 +22,7 @@ let tablePrete = false;
  * à sa clé et aucune génération TextEduc n'est comptée, pour ne pas compter deux fois (demande d'Arnaud,
  * 22/12/2026). Seules les clés de cette liste sont acceptées.
  */
-const CLES_APPELANTES = ["fluxeduc-web"];
+const CLES_APPELANTES = ["fluxeduc-via-texteduc"];
 
 /** À appeler au début de chaque requête du Worker. */
 export function brancherCompteur(env: { BUDGET?: unknown; COMPTEUR_CLE?: string }, appelant?: string | null): void {
