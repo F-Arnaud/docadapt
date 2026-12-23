@@ -14,7 +14,9 @@ import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
 import { verifierAcces } from './acces-testeurs.js';
 import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
-import { brancherCompteur } from '../api/_lib/compteur-budget.js';
+import { brancherCompteur, generationEnCours } from '../api/_lib/compteur-budget.js';
+// @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/credits.js)
+import { ouvrirGeneration } from './credits.js';
 
 // Durable Object du relais photo ordinateur ↔ téléphone.
 export { RelaisPhoto } from './relais';
@@ -119,7 +121,14 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       const handler = API[url.pathname.slice(5).replace(/\/$/, '')];
       if (!handler) return json(404, { error: 'Adresse inconnue.' });
-      return appelerApi(handler, request, env);
+      if (request.method !== 'POST') return appelerApi(handler, request, env);
+      // Crédits du compte : une adaptation (texte à trous, questions) = une génération, rendue si elle échoue.
+      // La lecture d'une page et la grammaire (plusieurs appels par document) sont gratuites, leur coût est suivi.
+      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler !== adapt });
+      if (credits.refus) return json(429, { error: credits.refus });
+      const reponse = await generationEnCours.run(credits, () => appelerApi(handler, request, env));
+      await credits.fin(reponse.ok);
+      return reponse;
     }
 
     const brut = await env.ASSETS.fetch(request);

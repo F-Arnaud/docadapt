@@ -8,6 +8,11 @@
  * Même fichier dans ExoEduc et docadapt (TextEduc), version JS dans numeduc-pictos ; table décrite
  * dans numeduc/src/budget.js.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+/** Génération en cours d'un compte (cloudflare/credits.js) : reçoit la consommation de ses propres appels, même si plusieurs demandes se croisent. */
+export const generationEnCours = new AsyncLocalStorage<{ noter(source: string, modele: string, entree?: number, sortie?: number, unites?: number): void }>();
+
 interface D1Like {
   prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown> }; run(): Promise<unknown> };
 }
@@ -66,9 +71,10 @@ export async function compterConso(source: string, modele: string, entree: numbe
 
 /** Compte une réponse Mistral (chemin de l'API, corps envoyé, réponse JSON reçue). */
 export async function compterMistral(chemin: string, envoye: unknown, recu: unknown): Promise<void> {
-  if (!base || !cle || !recu || typeof recu !== "object") return;
+  if (!recu || typeof recu !== "object") return;
   const r = recu as { model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number }; usage_info?: { pages_processed?: number }; pages?: unknown[] };
   const modele = String((envoye as { model?: string } | null)?.model || r.model || "inconnu");
   const pages = chemin.startsWith("/ocr") ? (r.usage_info?.pages_processed ?? (Array.isArray(r.pages) ? r.pages.length : 0)) : 0;
+  generationEnCours.getStore()?.noter("mistral", modele, r.usage?.prompt_tokens, r.usage?.completion_tokens, pages);
   await compterConso("mistral", modele, r.usage?.prompt_tokens || 0, r.usage?.completion_tokens || 0, pages);
 }
