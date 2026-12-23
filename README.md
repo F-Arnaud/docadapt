@@ -56,7 +56,7 @@ Un seul Worker (`cloudflare/worker.ts`, réglages dans `wrangler.jsonc`) sert le
 | Worker | Adresse | Clé Mistral (secret Cloudflare `MISTRAL_API_KEY`) | Testeurs |
 | --- | --- | --- | --- |
 | texteduc | texteduc.numeduc.fr (version web, liens du site) | « numadapt-web » | oui (espace KV `numeduc-testeurs`) |
-| texteduc-app | app-texteduc.numeduc.fr (future version Play Store) | « numadapt-app » | non, reste ouverte |
+| texteduc-app | app-texteduc.numeduc.fr (future version Play Store) | « numadapt-app » | non ; fermée pour le moment (`FERMEE_VERS` dans `wrangler.jsonc`) |
 
 - Publication automatique : `.github/workflows/publier-cloudflare.yml`, à chaque envoi sur `main`, dès que les secrets GitHub
   `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` sont ajoutés au dépôt (sinon la publication est sautée).

@@ -32,6 +32,8 @@ interface Env {
   /** Base D1 « numeduc-budget » : compteur Mistral du tableau de bord Budget de numeduc.fr. */
   BUDGET?: unknown;
   COMPTEUR_CLE?: string;
+  /** Version fermée : adresse de la version web vers laquelle renvoyer. Absente = version ouverte. */
+  FERMEE_VERS?: string;
   /** Relais de la photo prise au téléphone vers l'ordinateur (cloudflare/relais.ts). */
   RELAIS_PHOTO?: DONamespace;
 }
@@ -111,9 +113,20 @@ export function contientDocument(r: unknown): boolean {
   return Object.values((r ?? {}) as Record<string, unknown>).some((v) => Array.isArray(v) && v.length > 0);
 }
 
+/** Version fermée (FERMEE_VERS dans wrangler.jsonc) : les pages renvoient vers la version web, l'API ne répond plus. */
+export function versionFermee(url: URL, env: { FERMEE_VERS?: string }): Response | null {
+  if (!env.FERMEE_VERS) return null;
+  if (url.pathname.startsWith('/api/')) {
+    return json(403, { error: `Cette version de TextEduc est fermée pour le moment. Utilisez la version web : ${env.FERMEE_VERS}` });
+  }
+  return new Response(null, { status: 302, headers: { Location: env.FERMEE_VERS, 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const fermee = versionFermee(url, env);
+    if (fermee) return fermee;
     // Interrupteur de numeduc.fr/admin : « tous », « inscrits » (compte NumEduc obligatoire) ou « testeurs ».
     if (!ouvertAuTelephone(request, url)) {
       const refus: Response | null = await verifierAcces(request, env);
