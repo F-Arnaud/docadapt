@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Aide } from './Aide';
 import { Cadrage } from './Cadrage';
 import { FenetreQR } from './FenetreQR';
 import { ConseilsPhoto } from './PageTelephone';
-import { ocr, signalerImport } from '../lib/api';
+import { enCredits, ocr, usePrix, validerDocument } from '../lib/api';
 import { cleanText, importFile } from '../lib/importFile';
 import { chargerImage } from '../lib/photo';
 import { surOrdinateur } from '../lib/relais';
@@ -16,7 +16,19 @@ export interface Doc {
 interface Props {
   doc: Doc;
   onChange: (d: Doc) => void;
+  /** Des documents ajoutés attendent d'être validés. */
+  onAttente: (enAttente: boolean) => void;
 }
+
+/** Document ajouté, pas encore lu : photo cadrée (JPEG en data URL) ou fichier. */
+interface Ajout {
+  id: string;
+  nom: string;
+  image?: string;
+  fichier?: File;
+}
+
+const EXTENSIONS = /\.(txt|md|docx?|pdf|odt|rtf)$/i;
 
 /** Titre proposé : la première ligne si elle ressemble à un titre, sinon le nom du fichier. */
 function guessTitle(text: string, fileName: string): string {
@@ -27,16 +39,29 @@ function guessTitle(text: string, fileName: string): string {
 
 const stripExt = (n: string) => n.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
 
-export function DocInput({ doc, onChange }: Props) {
+export function DocInput({ doc, onChange, onAttente }: Props) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
+  const numero = useRef(0);
   // Photo à cadrer (même fonctionnement que Scan Manuscrit), fenêtre du QR code sur ordinateur.
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [qr, setQr] = useState(false);
+  // Documents ajoutés, lus seulement quand la personne les valide : c'est là que les crédits sont pris.
+  const [documents, setDocuments] = useState<Ajout[]>([]);
   const [lecture, setLecture] = useState(false);
+  const prix = usePrix();
+  const cout = prix ? prix.prix * documents.length : 0;
+  const manque = prix?.reste != null && cout > prix.reste;
+  useEffect(() => onAttente(documents.length > 0), [documents.length > 0]);
+
+  const ajouter = (d: Omit<Ajout, 'id'>) => {
+    setError('');
+    setStatus('');
+    setDocuments((l) => [...l, { ...d, id: crypto.randomUUID() }]);
+  };
 
   async function ouvrirPhoto(f: Blob) {
     setError('');
@@ -48,24 +73,39 @@ export function DocInput({ doc, onChange }: Props) {
     }
   }
 
-  /** Lit le texte de la page redressée ; il s'ajoute à la suite s'il y avait déjà un texte (page suivante). */
-  async function lirePhoto(dataUrl: string) {
+  async function lire(d: Ajout): Promise<string> {
+    if (d.image) return cleanText((await ocr(d.image)).text).normalize('NFC');
+    const r = await importFile(d.fichier!, setStatus);
+    const text = (r.via === 'ocr' ? cleanText(r.text) : r.text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim()).normalize('NFC');
+    if (text.trim() && r.via !== 'ocr') await validerDocument();
+    return text;
+  }
+
+  /** Lit les documents dans l'ordre ; leur texte s'ajoute à la suite. Au premier échec, on s'arrête pour garder l'ordre des pages : ce document et les suivants restent dans la liste, sans rien coûter. */
+  async function valider() {
     setLecture(true);
     setError('');
-    setStatus('Lecture du texte de la photo… quelques secondes.');
-    try {
-      const suite = !!doc.text.trim();
-      const text = cleanText((await ocr(dataUrl, suite ? 'suite' : 'nouveau')).text).normalize('NFC');
-      if (!text.trim()) throw new Error('Aucun texte n’a été trouvé sur cette photo.');
-      onChange({ title: doc.title || guessTitle(text, 'Photo'), text: suite ? `${doc.text.trimEnd()}\n\n${text}` : text });
-      setPhoto(null);
-      setStatus(suite ? 'Texte de la photo ajouté à la suite. Relisez-le et corrigez les mots mal lus.' : 'Texte de la photo lu. Relisez-le et corrigez les mots mal lus.');
-    } catch (e) {
-      setStatus('');
-      setError(`${e instanceof Error ? e.message : String(e)} Vérifiez la connexion, puis réessayez.`);
-    } finally {
-      setLecture(false);
+    let { title, text: complet } = doc;
+    let erreur = '';
+    let lus = 0;
+    for (const [i, d] of documents.entries()) {
+      setStatus(`Lecture de « ${d.nom} » (${i + 1} sur ${documents.length})… quelques secondes.`);
+      try {
+        const text = await lire(d);
+        if (!text.trim()) throw new Error('aucun texte n’a été trouvé.');
+        title = title || guessTitle(text, d.nom);
+        complet = complet.trim() ? `${complet.trimEnd()}\n\n${text}` : text;
+        onChange({ title, text: complet });
+        setDocuments((l) => l.filter((x) => x.id !== d.id));
+        lus++;
+      } catch (e) {
+        erreur = `« ${d.nom} » n’a pas été lu : ${e instanceof Error ? e.message : String(e)}`;
+        break;
+      }
     }
+    setLecture(false);
+    setError(erreur);
+    setStatus(!lus ? '' : 'Texte ajouté ci-dessous. Relisez-le et corrigez les mots mal lus.');
   }
 
   const prendrePhoto = () => {
@@ -73,22 +113,11 @@ export function DocInput({ doc, onChange }: Props) {
     else camRef.current?.click();
   };
 
-  async function handle(file: File | undefined) {
-    if (!file) return;
-    if (file.type.startsWith('image/')) return ouvrirPhoto(file);
-    setError('');
-    setStatus('Lecture…');
-    try {
-      const r = await importFile(file, setStatus);
-      const text = (r.via === 'ocr' ? cleanText(r.text) : r.text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim()).normalize('NFC');
-      if (!text) throw new Error("Aucun texte n'a été trouvé dans ce fichier.");
-      if (r.via !== 'ocr') void signalerImport('nouveau');
-      onChange({ title: guessTitle(text, r.name), text });
-      setStatus(`« ${r.name} » importé. Vous pouvez corriger le texte ci-dessous si besoin.`);
-    } catch (e) {
-      setStatus('');
-      setError(e instanceof Error ? e.message : String(e));
-    }
+  function handle(file: File | undefined) {
+    if (!file || lecture) return;
+    if (file.type.startsWith('image/')) return void ouvrirPhoto(file);
+    if (!EXTENSIONS.test(file.name) && file.type !== 'text/plain') return setError('Format non pris en charge. Utilisez un fichier .txt, .docx, .pdf ou une photo.');
+    ajouter({ nom: file.name, fichier: file });
   }
 
   return (
@@ -107,7 +136,14 @@ export function DocInput({ doc, onChange }: Props) {
         />
       )}
       {photo ? (
-        <Cadrage photo={photo} occupe={lecture} onLire={lirePhoto} onAutrePhoto={() => setPhoto(null)} />
+        <Cadrage
+          photo={photo}
+          onAjouter={(image) => {
+            ajouter({ nom: `Photo ${++numero.current}`, image });
+            setPhoto(null);
+          }}
+          onAutrePhoto={() => setPhoto(null)}
+        />
       ) : (
       <>
       <div
@@ -126,7 +162,7 @@ export function DocInput({ doc, onChange }: Props) {
         <p className="titre-ligne center">
           Glissez un fichier ici, ou :
           <Aide titre="Importer">
-            « Prendre une photo » utilise l’appareil photo du téléphone ou de la tablette ; sur ordinateur, un QR code permet de prendre la photo avec le téléphone, elle arrive ici toute seule. Vous recadrez ensuite la page avant la lecture du texte. « Choisir un fichier » accepte Word, PDF, texte et images.
+            « Prendre une photo » utilise l’appareil photo du téléphone ou de la tablette ; sur ordinateur, un QR code permet de prendre la photo avec le téléphone, elle arrive ici toute seule. Vous recadrez ensuite la page. Rien n’est lu avant que vous validiez vos documents. « Choisir un fichier » accepte Word, PDF, texte et images.
           </Aide>
         </p>
         <div className="row wrap">
@@ -160,7 +196,35 @@ export function DocInput({ doc, onChange }: Props) {
           }}
         />
       </div>
-      {!doc.text && <ConseilsPhoto />}
+      {documents.length > 0 && (
+        <div className="a-valider" role="group" aria-label="Documents à valider">
+          <h3>Vos documents à lire</h3>
+          <ul>
+            {documents.map((d) => (
+              <li key={d.id}>
+                {d.image ? <img src={d.image} alt="" /> : <span className="icone" aria-hidden="true">📄</span>}
+                <span className="nom">{d.nom}</span>
+                <button type="button" disabled={lecture} aria-label={`Retirer ${d.nom}`} onClick={() => setDocuments((l) => l.filter((x) => x.id !== d.id))}>
+                  Retirer
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">
+            Ajoutez d’autres documents si besoin, puis validez pour lire leur texte.
+            {prix && ` ${enCredits(prix, prix.prix)} par document, quel que soit le nombre de pages. La première création (texte à trous ou questions) est comprise.`}
+          </p>
+          {prix && manque && (
+            <p className="error" role="alert">
+              Il vous reste {enCredits(prix, prix.reste!)}. Retirez des documents pour continuer.
+            </p>
+          )}
+          <button type="button" className="primary big" disabled={lecture || manque} onClick={valider}>
+            {lecture ? 'Lecture en cours…' : `Valider ${documents.length > 1 ? `mes ${documents.length} documents` : 'mon document'}${prix ? ` (${enCredits(prix, cout)})` : ''}`}
+          </button>
+        </div>
+      )}
+      {!doc.text && !documents.length && <ConseilsPhoto />}
       </>
       )}
       {status && (
@@ -184,7 +248,7 @@ export function DocInput({ doc, onChange }: Props) {
             C’est ce texte qui sera adapté. Après une photo ou un PDF, relisez-le : corrigez les mots mal lus et supprimez ce qui ne doit pas apparaître (numéros de page, en-têtes…).
           </Aide>
         </span>
-        <textarea id="doc-texte" rows={10} value={doc.text} placeholder="Collez ou importez le texte du cours, de l'exercice…" onChange={(e) => onChange({ ...doc, text: e.target.value })} />
+        <textarea id="doc-texte" rows={10} readOnly={lecture} value={doc.text} placeholder="Collez ou importez le texte du cours, de l'exercice…" onChange={(e) => onChange({ ...doc, text: e.target.value })} />
       </div>
     </section>
   );

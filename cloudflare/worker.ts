@@ -16,7 +16,7 @@ import { verifierAcces } from './acces-testeurs.js';
 import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
 import { brancherCompteur, compterDocument, generationEnCours } from '../api/_lib/compteur-budget.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/credits.js)
-import { oublierImports, ouvrirGeneration, prixCreation } from './credits.js';
+import { ouvrirGeneration, prixAppli } from './credits.js';
 
 // Durable Object du relais photo ordinateur ↔ téléphone.
 export { RelaisPhoto } from './relais';
@@ -37,9 +37,6 @@ interface Env {
   /** Relais de la photo prise au téléphone vers l'ordinateur (cloudflare/relais.ts). */
   RELAIS_PHOTO?: DONamespace;
 }
-
-/** « nouveau » : le document importé remplace le précédent ; « suite » : il s'y ajoute ; « efface » : plus de document. */
-const ENTETE_IMPORT = 'X-TextEduc-Import';
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 const API: Record<string, Handler> = { adapt, grammaire, ocr };
@@ -139,13 +136,13 @@ export default {
     if (url.pathname === PREFIXE_RELAIS || url.pathname.startsWith(PREFIXE_RELAIS + '/')) {
       return handleRelais(request, env.RELAIS_PHOTO, url);
     }
-    if (url.pathname === '/api/prix' && request.method === 'GET') return json(200, await prixCreation(request, env, 'texteduc'));
-    // Documents importés : comptés pour la prochaine création (/api/ocr le fait pour ceux que l'IA lit).
-    if (url.pathname === '/api/import' && request.method === 'POST') {
+    if (url.pathname === '/api/prix' && request.method === 'GET') return json(200, await prixAppli(request, env, 'texteduc'));
+    // Document validé dont le texte est lu par le navigateur (Word, PDF avec du texte) : même prix qu'un document lu par l'IA.
+    if (url.pathname === '/api/document' && request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin) return json(403, { error: 'Requête refusée.' });
-      const etat = request.headers.get(ENTETE_IMPORT);
-      if (etat === 'efface') await oublierImports(request, env, 'texteduc');
-      else await (await ouvrirGeneration(request, env, 'texteduc', { lecture: 'local', nouveau: etat === 'nouveau' })).fin(true);
+      const credits = await ouvrirGeneration(request, env, 'texteduc', { document: true });
+      if (credits.refus) return json(429, { error: credits.refus });
+      await credits.fin(true);
       return json(200, {});
     }
     if (url.pathname.startsWith('/api/')) {
@@ -153,9 +150,9 @@ export default {
       if (!handler) return json(404, { error: 'Adresse inconnue.' });
       if (request.method !== 'POST') return appelerApi(handler, request, env);
       // Crédits du compte : une adaptation (texte à trous, questions) = une génération, rendue si elle échoue.
-      // Elle prend un crédit par document importé avant elle, au moins un ; l'import n'en prend pas.
+      // Un document lu par l'IA prend aussi ce prix, quel que soit son nombre de pages ; la première création est alors comprise.
       // La grammaire (plusieurs appels par document) est gratuite, son coût est suivi.
-      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler === grammaire, lecture: handler === ocr ? 'ia' : '', nouveau: request.headers.get(ENTETE_IMPORT) === 'nouveau', avecLectures: handler === adapt });
+      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler === grammaire, document: handler === ocr, avecDocuments: handler === adapt });
       if (credits.refus) return json(429, { error: credits.refus });
       const reponse = await generationEnCours.run(credits, () => appelerApi(handler, request, env));
       const recu = reponse.ok && handler !== grammaire ? await reponse.clone().json() : null;

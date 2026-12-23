@@ -41,112 +41,84 @@ async function preparer(parMois: number, prix = 1) {
   regler.run('par_mois', String(parMois));
   regler.run('prix', JSON.stringify({ texteduc: prix }));
   let appelsIA = 0;
-  const poster = async (chemin: string, corps: unknown, reponseIA: unknown, status = 200, etat = 'suite') => {
+  const poster = async (chemin: string, corps: unknown, reponseIA: unknown, status = 200) => {
     vi.stubGlobal('fetch', async () => {
       appelsIA++;
       return Response.json(reponseIA, { status });
     });
-    const r = await appeler(chemin, { method: 'POST', headers: { 'X-TextEduc-Import': etat }, body: JSON.stringify(corps) });
+    const r = await appeler(chemin, { method: 'POST', body: JSON.stringify(corps) });
     return { statut: r.status, corps: (await r.json()) as { text?: string; error?: string } };
   };
-  const lire = (pages = ['Le chat dort.'], status = 200, etat = 'suite') =>
-    poster('/api/ocr', { dataUrl: 'data:application/pdf;base64,AAAA' }, { pages: pages.map((markdown) => ({ markdown })) }, status, etat);
+  const lire = (pages = ['Le chat dort.'], status = 200) =>
+    poster('/api/ocr', { dataUrl: 'data:application/pdf;base64,AAAA' }, { pages: pages.map((markdown) => ({ markdown })) }, status);
   const creer = (mots: string[] = ['chat']) =>
     poster('/api/adapt', { kind: 'trous', text: 'Le chat dort sur le tapis du salon.' }, { choices: [{ message: { content: JSON.stringify({ mots_cles: mots }) } }], usage: {} });
-  const importer = (etat: string) => poster('/api/import', {}, {}, 200, etat);
+  const importer = () => poster('/api/document', {}, {});
   const pris = () => (BUDGET.sql.prepare('SELECT pris_mois AS n FROM credits_comptes').get() as { n: number } | undefined)?.n ?? 0;
   const documents = () => (BUDGET.sql.prepare('SELECT COALESCE(SUM(requetes), 0) AS n FROM conso').get() as { n: number }).n;
   const prixAffiche = async () => (await appeler('/api/prix')).json();
   return { sql: BUDGET.sql, lire, creer, importer, pris, documents, prixAffiche, appelsIA: () => appelsIA };
 }
 
-describe('TextEduc : crédits pris à la création, un par document importé', () => {
+describe('TextEduc : un crédit par document validé, première création comprise', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('ne prend rien à la lecture, puis 1 crédit par document lu, et compte 1 document', async () => {
+  it('prend 1 crédit par document, quel que soit le nombre de pages, et comprend la création', async () => {
     const t = await preparer(30);
     await t.lire(['page 1', 'page 2', 'page 3']);
-    await t.lire();
-    expect([t.pris(), t.documents()]).toEqual([0, 0]);
+    await t.importer();
+    expect([t.pris(), t.documents()]).toEqual([2, 0]);
     await t.creer();
     expect([t.pris(), t.documents()]).toEqual([2, 1]);
   });
-  it('prend 1 crédit pour un texte tapé, pour une photo, et pour une deuxième création', async () => {
+  it('prend 1 crédit pour un texte tapé et pour une deuxième création', async () => {
     const t = await preparer(30);
     await t.creer();
     expect(t.pris()).toBe(1);
     await t.lire();
     await t.creer();
-    expect(t.pris()).toBe(2);
     await t.creer();
     expect(t.pris()).toBe(3);
   });
-  it('ne fait pas payer deux fois les lectures à deux créations simultanées', async () => {
-    const t = await preparer(30);
-    for (let i = 0; i < 3; i++) await t.lire();
-    await Promise.all([t.creer(), t.creer()]);
-    expect(t.pris()).toBe(4);
-  });
-  it('rend tout après une création ratée ; les lectures restent dues à la suivante', async () => {
+  it('ne comprend qu’une création sur deux simultanées', async () => {
     const t = await preparer(30);
     await t.lire();
+    await t.lire();
+    await Promise.all([t.creer(), t.creer()]);
+    expect(t.pris()).toBe(3);
+  });
+  it('garde la création comprise après un échec', async () => {
+    const t = await preparer(30);
     await t.lire();
     await t.creer([]);
-    expect(t.pris()).toBe(0);
     await t.creer();
-    expect(t.pris()).toBe(2);
+    expect([t.pris(), t.documents()]).toEqual([1, 1]);
   });
-  it('refuse une lecture de trop avant d’appeler l’IA, puis laisse créer', async () => {
-    const t = await preparer(2);
-    await t.lire();
+  it('rend le crédit d’un document illisible ou sans texte', async () => {
+    const t = await preparer(30);
+    expect((await t.lire(['x'], 500)).statut).toBe(502);
+    await t.lire([' ']);
+    expect([t.pris(), await t.prixAffiche()]).toEqual([0, { prix: 1, nom: ['crédit', 'crédits'], comprise: false, reste: 30 }]);
+  });
+  it('refuse un document sans crédit avant d’appeler l’IA, mais laisse faire la création comprise', async () => {
+    const t = await preparer(1);
     await t.lire();
     const avant = t.appelsIA();
     const r = await t.lire();
-    expect([r.statut, r.corps.error?.includes('la création en demanderait 3 crédits'), t.appelsIA() - avant]).toEqual([429, true, 0]);
-    expect([(await t.creer()).statut, t.pris()]).toEqual([200, 2]);
-    expect([(await t.creer()).statut, (await t.lire()).statut, t.pris()]).toEqual([429, 429, 2]);
+    expect([r.statut, r.corps.error?.includes('ce document en demande 1 crédit'), t.appelsIA() - avant]).toEqual([429, true, 0]);
+    expect((await t.importer()).statut).toBe(429);
+    expect([(await t.creer()).statut, (await t.creer()).statut, t.pris()]).toEqual([200, 429, 1]);
   });
-  it('garde les lectures en attente quand la création est refusée', async () => {
-    const t = await preparer(2);
-    await t.lire();
-    await t.lire();
-    t.sql.prepare("UPDATE credits_reglages SET valeur = '1' WHERE cle = 'par_mois'").run();
-    expect((await t.creer()).statut).toBe(429);
-    expect(await t.prixAffiche()).toMatchObject({ prix: 2, lectures: 2 });
-  });
-  it('ne compte pas une lecture ratée, vide ou vieille de plus de 24 heures', async () => {
+  it('ne comprend plus la création après 7 jours', async () => {
     const t = await preparer(30);
-    await t.lire(['x'], 500);
-    await t.lire([' ']);
-    expect(await t.prixAffiche()).toMatchObject({ prix: 1, lectures: 0 });
     await t.lire();
-    await t.lire();
-    t.sql.prepare('UPDATE credits_mouvements SET ts = ?').run(new Date(Date.now() - 25 * 3600000).toISOString());
-    await t.creer();
-    expect(t.pris()).toBe(1);
-  });
-  it('compte aussi les fichiers lus par le navigateur, sans jamais les refuser', async () => {
-    const t = await preparer(2);
-    await t.importer('nouveau');
-    await t.lire();
+    t.sql.prepare('UPDATE credits_mouvements SET ts = ?').run(new Date(Date.now() - 8 * 86400000).toISOString());
     await t.creer();
     expect(t.pris()).toBe(2);
-    expect((await t.importer('suite')).statut).toBe(200);
   });
-  it('ne fait pas payer un document remplacé ou effacé', async () => {
-    const t = await preparer(30);
-    await t.importer('nouveau');
-    await t.lire(['a'], 200, 'nouveau');
-    expect(await t.prixAffiche()).toMatchObject({ prix: 1, lectures: 1 });
-    await t.lire();
-    await t.importer('efface');
-    expect(await t.prixAffiche()).toMatchObject({ prix: 1, lectures: 0 });
-  });
-  it('annonce le prix avant la création, selon le réglage de l’admin', async () => {
+  it('annonce le prix réglé dans l’admin, le solde et la création comprise', async () => {
     const t = await preparer(30, 2);
-    expect(await t.prixAffiche()).toEqual({ prix: 2, lectures: 0, nom: ['crédit', 'crédits'] });
     await t.lire();
-    await t.lire();
-    expect(await t.prixAffiche()).toEqual({ prix: 4, lectures: 2, nom: ['crédit', 'crédits'] });
+    expect(await t.prixAffiche()).toEqual({ prix: 2, nom: ['crédit', 'crédits'], comprise: true, reste: 28 });
   });
 });
