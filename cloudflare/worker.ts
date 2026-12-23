@@ -14,7 +14,7 @@ import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
 import { verifierAcces } from './acces-testeurs.js';
 import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
-import { brancherCompteur, generationEnCours } from '../api/_lib/compteur-budget.js';
+import { brancherCompteur, compterDocument, generationEnCours } from '../api/_lib/compteur-budget.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/credits.js)
 import { ouvrirGeneration } from './credits.js';
 
@@ -106,6 +106,11 @@ async function appelerApi(handler: Handler, request: Request, env: Env): Promise
   return reponse ?? json(500, { error: 'Erreur inconnue.' });
 }
 
+/** L'IA peut répondre sans rien proposer : un document compte seulement s'il contient des mots ou des questions. */
+export function contientDocument(r: unknown): boolean {
+  return Object.values((r ?? {}) as Record<string, unknown>).some((v) => Array.isArray(v) && v.length > 0);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -127,7 +132,9 @@ export default {
       const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler !== adapt });
       if (credits.refus) return json(429, { error: credits.refus });
       const reponse = await generationEnCours.run(credits, () => appelerApi(handler, request, env));
-      await credits.fin(reponse.ok);
+      const cree = reponse.ok && (handler !== adapt || contientDocument(await reponse.clone().json()));
+      if (cree && handler === adapt) await compterDocument(env, request.headers.get('X-NumEduc-Compteur'));
+      await credits.fin(cree);
       return reponse;
     }
 

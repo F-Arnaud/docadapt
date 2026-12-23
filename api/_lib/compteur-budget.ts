@@ -19,7 +19,6 @@ interface D1Like {
 
 let base: D1Like | null = null;
 let cle = "";
-let compterRequetes = true;
 let tablePrete = false;
 
 /**
@@ -34,16 +33,19 @@ export function brancherCompteur(env: { BUDGET?: unknown; COMPTEUR_CLE?: string 
   base = (env.BUDGET as D1Like) || null;
   const pourAutre = !!appelant && CLES_APPELANTES.includes(appelant);
   cle = (pourAutre ? (appelant as string) : env.COMPTEUR_CLE || "").slice(0, 80);
-  compterRequetes = !pourAutre;
 }
 
 function jourParis(): string {
   return new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-/** Ajoute une requête à la ligne du jour (source, clé, modèle). */
-export async function compterConso(source: string, modele: string, entree: number, sortie: number, unites: number): Promise<void> {
-  if (!base || !cle) return;
+/**
+ * Ajoute à la ligne du jour (source, clé, modèle). Un document demande un ou plusieurs appels à Mistral (deux pour
+ * un QCM, un second essai…) : les appels n'ajoutent que leurs jetons (requetes = 0) et le document créé est compté
+ * une seule fois par compterDocument, comme dans ExoEduc.
+ */
+export async function compterConso(source: string, modele: string, entree: number, sortie: number, unites: number, requetes = 0, projet = cle): Promise<void> {
+  if (!base || !projet) return;
   try {
     if (!tablePrete) {
       await base.prepare(
@@ -62,11 +64,20 @@ export async function compterConso(source: string, modele: string, entree: numbe
            tokens_entree = tokens_entree + excluded.tokens_entree, tokens_sortie = tokens_sortie + excluded.tokens_sortie,
            unites = unites + excluded.unites, maj = excluded.maj`,
       )
-      .bind(jourParis(), source, cle, modele.slice(0, 80), compterRequetes ? 1 : 0, n(entree), n(sortie), n(unites), new Date().toISOString())
+      .bind(jourParis(), source, projet, modele.slice(0, 80), n(requetes), n(entree), n(sortie), n(unites), new Date().toISOString())
       .run();
   } catch (e) {
     console.warn("compteur_budget", String(e));
   }
+}
+
+/**
+ * Compte un document réellement créé (texte à trous ou questions), avec ou sans compte : ligne « texteduc-generation ».
+ * Le compteur public de numeduc.fr l'additionne. Rien pour un appel de FluxEduc : sa fiche est déjà comptée.
+ */
+export async function compterDocument(env: { COMPTEUR_CLE?: string }, appelant?: string | null): Promise<void> {
+  if (appelant && CLES_APPELANTES.includes(appelant)) return;
+  await compterConso("mistral", "texteduc-generation", 0, 0, 0, 1, (env.COMPTEUR_CLE || "").slice(0, 80));
 }
 
 /** Compte une réponse Mistral (chemin de l'API, corps envoyé, réponse JSON reçue). */
