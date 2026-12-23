@@ -4,8 +4,7 @@
 // L'interrupteur est UNE valeur dans l'espace KV « numeduc-testeurs » (clé reglage:acces) :
 //   "tous"      -> tout le monde entre (valeur par défaut, aussi si la clé manque) ;
 //   "inscrits"  -> il faut un compte NumEduc (numeduc.fr/inscription) ; un testeur confirmé en a un d'office ;
-//   "testeurs"  -> seules les personnes inscrites ET dont l'adresse est confirmée entrent (et
-//                  l'administrateur, s'il est aussi connecté à son compte).
+//   "testeurs"  -> seules les personnes inscrites ET dont l'adresse est confirmée entrent.
 // On la change depuis la page https://numeduc.fr/admin (code administrateur).
 // Une application peut aussi être réservée à elle seule, quel que soit l'interrupteur : variable
 // ACCES = "testeurs" dans son wrangler.jsonc (ExoEduc depuis le 22/12/2026).
@@ -108,11 +107,8 @@ export async function verifierAcces(request, env) {
   const kv = env.TESTEURS;
   const mode = env.ACCES === "testeurs" ? "testeurs" : await modeAcces(kv);
   if (mode === "tous") return null;
-  // La session administrateur ouvre les applis réservées aux testeurs, mais ne remplace pas un compte :
-  // sans adresse, une génération irait dans le total sans être comptée pour personne.
-  const admin = await adminConnecte(request, kv);
-  const inscrits = mode === "inscrits" || admin;
-  if (await (inscrits ? compteReconnu : testeurReconnu)(request, kv)) return null;
+  const inscrits = mode === "inscrits";
+  if ((await adminConnecte(request, kv)) || (await (inscrits ? compteReconnu : testeurReconnu)(request, kv))) return null;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) {
     return new Response(JSON.stringify(inscrits
