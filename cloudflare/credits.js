@@ -137,9 +137,10 @@ async function rendre(db, id, conso = "{}") {
   ]);
 }
 
-async function rendreAbandons(db, compte) {
+/** Générations interrompues depuis plus de 30 minutes. À appeler avant tout affichage d'un solde, pour que tous donnent le même. */
+export async function rendreAbandons(db, compte = null) {
   const limite = new Date(Date.now() - DELAI_ABANDON_MS).toISOString();
-  const { results } = await db.prepare("SELECT id FROM credits_mouvements WHERE compte = ? AND statut = 'reserve' AND ts < ? LIMIT 20").bind(compte, limite).all();
+  const { results } = await db.prepare("SELECT id FROM credits_mouvements WHERE (?1 IS NULL OR compte = ?1) AND statut = 'reserve' AND ts < ?2 LIMIT 20").bind(compte, limite).all();
   for (const { id } of results) await rendre(db, id);
 }
 
@@ -220,6 +221,7 @@ export async function prixAppli(request, env, appli) {
     const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
     if (!compte) return null;
     await preparerCredits(db);
+    await rendreAbandons(db, compte);
     const [reglages, ligne, attente] = await Promise.all([
       lireReglagesCredits(db),
       db.prepare("SELECT * FROM credits_comptes WHERE compte = ?").bind(compte).first(),
