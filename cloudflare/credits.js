@@ -192,11 +192,12 @@ async function dejaCompte(request, kv) {
 
 // ---------------------------------------------------------------- Une génération
 
-const SANS_COMPTE = { refus: "", noter() {}, async fin() {} };
+const SANS_COMPTE = { refus: "", compte: "", paye: false, noter() {}, async fin() {} };
 
 /**
  * À appeler juste avant de lancer l'IA, une fois la demande vérifiée.
  *   refus            message à afficher si le solde ne suffit pas (mode « bloquer »), sinon ""
+ *   compte, paye    qui génère (« » : inconnu), et si le solde limite vraiment cette génération (limite-jour.js)
  *   noter(source, modele, entree, sortie, unites)   consommation d'un appel d'IA, pour le coût par compte
  *   fin(reussi)      à appeler dans tous les cas : valide ou rend les crédits
  * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi.
@@ -225,6 +226,8 @@ export async function ouvrirGeneration(request, env, appli, { aide = false } = {
     let finie = false;
     return {
       refus: "",
+      compte,
+      paye: bloquer && prix > 0,
       noter(source, modele, entree, sortie, unites) {
         const c = (conso[`${source}|${String(modele).slice(0, 80)}`] ||= [0, 0, 0]);
         [entree, sortie, unites].forEach((v, i) => { c[i] += Math.max(0, Math.round(Number(v) || 0)); });
