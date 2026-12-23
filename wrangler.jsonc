@@ -34,11 +34,10 @@
   ],
   "env": {
     // Version Play Store : même code, sa propre adresse et sa propre clé Mistral.
-    // Même interrupteur d'accès que la version web (espace TESTEURS).
+    // Pas d'espace TESTEURS : elle reste ouverte, sans compte (choix du 23/12/2026).
     "app": {
       "name": "texteduc-app",
       "routes": [{ "pattern": "app-texteduc.numeduc.fr", "custom_domain": true }],
-      "kv_namespaces": [{ "binding": "TESTEURS", "id": "1b8451fe84aa426fb4adcbb7166d0b4b" }],
       "durable_objects": { "bindings": [{ "name": "RELAIS_PHOTO", "class_name": "RelaisPhoto" }] },
       "migrations": [{ "tag": "relais-photo-v1", "new_sqlite_classes": ["RelaisPhoto"] }],
       "vars": { "COMPTEUR_CLE": "numadapt-app" },
