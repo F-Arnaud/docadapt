@@ -20,7 +20,7 @@
     "run_worker_first": true
   },
   // Testeurs NumEduc (espace « numeduc-testeurs », partagé avec numeduc.fr) : interrupteur d'accès
-  // « tous » / « testeurs » réglé sur numeduc.fr/testeur-admin.
+  // « tous » / « inscrits » (compte obligatoire) / « testeurs » réglé sur numeduc.fr/admin.
   "kv_namespaces": [{ "binding": "TESTEURS", "id": "1b8451fe84aa426fb4adcbb7166d0b4b" }],
   // Relais de la photo prise au téléphone vers l'ordinateur (cloudflare/relais.ts, comme Scan Manuscrit).
   "durable_objects": { "bindings": [{ "name": "RELAIS_PHOTO", "class_name": "RelaisPhoto" }] },
@@ -34,10 +34,11 @@
   ],
   "env": {
     // Version Play Store : même code, sa propre adresse et sa propre clé Mistral.
-    // Pas d'espace TESTEURS : elle reste ouverte.
+    // Même interrupteur d'accès que la version web (espace TESTEURS).
     "app": {
       "name": "texteduc-app",
       "routes": [{ "pattern": "app-texteduc.numeduc.fr", "custom_domain": true }],
+      "kv_namespaces": [{ "binding": "TESTEURS", "id": "1b8451fe84aa426fb4adcbb7166d0b4b" }],
       "durable_objects": { "bindings": [{ "name": "RELAIS_PHOTO", "class_name": "RelaisPhoto" }] },
       "migrations": [{ "tag": "relais-photo-v1", "new_sqlite_classes": ["RelaisPhoto"] }],
       "vars": { "COMPTEUR_CLE": "numadapt-app" },

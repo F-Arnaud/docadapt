@@ -21,7 +21,7 @@ export { RelaisPhoto } from './relais';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** Espace KV « numeduc-testeurs » (interrupteur tous / testeurs) ; absent = accès ouvert. */
+  /** Espace KV « numeduc-testeurs » (interrupteur tous / inscrits / testeurs) ; absent = accès ouvert. */
   TESTEURS?: unknown;
   MISTRAL_API_KEY?: string;
   MISTRAL_MODEL?: string;
@@ -42,6 +42,19 @@ const EN_TETES: Record<string, string> = {
   'Content-Security-Policy': "frame-ancestors 'self' https://numeduc.fr https://www.numeduc.fr",
   'X-Content-Type-Options': 'nosniff',
 };
+
+const CHEMIN_RELAIS = new RegExp(`^${PREFIXE_RELAIS}/[A-Za-z0-9_-]{22}$`);
+
+/**
+ * Le téléphone qui a scanné le QR code n'est pas forcément connecté au compte ouvert sur l'ordinateur : il peut
+ * charger la page du relais et y déposer sa photo. Ouvrir un relais (POST) et les API de l'IA demandent le compte.
+ */
+export function ouvertAuTelephone(request: Request, url: URL): boolean {
+  if (CHEMIN_RELAIS.test(url.pathname)) return request.method === 'PUT';
+  if (request.method !== 'GET' || url.pathname.startsWith('/api/')) return false;
+  if (url.pathname === '/') return /^[A-Za-z0-9_-]{22}$/.test(url.searchParams.get('relais') ?? '');
+  return /\.(js|css|woff2?|svg|png|ico|webmanifest)$/.test(url.pathname);
+}
 
 const VARIABLES = ['MISTRAL_API_KEY', 'MISTRAL_MODEL', 'MISTRAL_QCM_MODEL', 'MISTRAL_GRAMMAR_MODEL'] as const;
 
@@ -93,11 +106,13 @@ async function appelerApi(handler: Handler, request: Request, env: Env): Promise
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    // Accès réservé aux testeurs NumEduc si l'interrupteur de numeduc.fr/testeur-admin est sur « testeurs ».
-    const refus: Response | null = await verifierAcces(request, env);
-    if (refus) return refus;
-
     const url = new URL(request.url);
+    // Interrupteur de numeduc.fr/admin : « tous », « inscrits » (compte NumEduc obligatoire) ou « testeurs ».
+    if (!ouvertAuTelephone(request, url)) {
+      const refus: Response | null = await verifierAcces(request, env);
+      if (refus) return refus;
+    }
+
     if (url.pathname === PREFIXE_RELAIS || url.pathname.startsWith(PREFIXE_RELAIS + '/')) {
       return handleRelais(request, env.RELAIS_PHOTO, url);
     }
