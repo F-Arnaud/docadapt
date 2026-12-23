@@ -3,6 +3,7 @@ import { Workspace } from './adaptations/Workspace';
 import { Aide, AideVisible } from './components/Aide';
 import { DocInput, type Doc } from './components/DocInput';
 import { PageTelephone } from './components/PageTelephone';
+import { PrixCreation } from './components/PrixCreation';
 import { codeRelaisDeLaPage } from './lib/relais';
 import { DEFAULT_LAYOUT, type Layout } from './lib/sheet';
 
@@ -88,6 +89,7 @@ export default function App() {
   };
 
   const ready = doc.text.trim().length >= 20;
+  const [attente, setAttente] = useState(false);
 
   return (
     <AideVisible.Provider value={aide}>
@@ -217,7 +219,8 @@ export default function App() {
                 Importez un fichier ou prenez la page en photo : le texte apparaît dans la grande zone. Relisez-le et corrigez les erreurs de lecture avant de cliquer sur « Adapter ».
               </Aide>
             </h2>
-            <DocInput doc={doc} onChange={setDoc} />
+            <DocInput doc={doc} onChange={setDoc} onAttente={setAttente} />
+            {ready && !attente && <PrixCreation />}
             <div className="row actions">
               {doc.text && (
                 <button type="button" className="link" onClick={() => setDoc({ title: '', text: '' })}>
@@ -225,8 +228,12 @@ export default function App() {
                 </button>
               )}
               <span className="grow" />
-              {!ready && <span className="hint">Ajoutez un texte d’au moins 20 caractères.</span>}
-              <button type="button" className="primary big" disabled={!ready} onClick={() => setStep('result')}>
+              {attente ? (
+                <span className="hint">Validez vos documents, ou retirez-les, avant de continuer.</span>
+              ) : (
+                !ready && <span className="hint">Ajoutez un texte d’au moins 20 caractères.</span>
+              )}
+              <button type="button" className="primary big" disabled={!ready || attente} onClick={() => setStep('result')}>
                 Adapter →
               </button>
             </div>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { AdaptRequest, GrammaireRequest, GrammaireResult } from '../../shared/types';
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -16,6 +17,39 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-export const adapt = <T>(req: AdaptRequest) => post<T>('/api/adapt', req);
-export const ocr = (dataUrl: string) => post<{ text: string }>('/api/ocr', { dataUrl });
+/** Signalé après un document validé ou une création : le prix de la suite a pu changer. */
+const PRIX_CHANGE = 'texteduc:prix';
+const puisPrix = <T>(p: Promise<T>) => p.finally(() => window.dispatchEvent(new Event(PRIX_CHANGE)));
+
+export const adapt = <T>(req: AdaptRequest) => puisPrix(post<T>('/api/adapt', req));
+export const ocr = (dataUrl: string) => puisPrix(post<{ text: string }>('/api/ocr', { dataUrl }));
+/** Document lu dans le navigateur : prend son prix, comme un document lu par l'IA. */
+export const validerDocument = () => puisPrix(post('/api/document', {}));
+
+export interface Prix {
+  /** Prix d'un document, ou d'une création sans document. */
+  prix: number;
+  nom: [string, string];
+  /** La prochaine création est comprise avec les documents déjà validés. */
+  comprise: boolean;
+  /** Solde de la personne ; null s'il ne peut pas la bloquer. */
+  reste: number | null;
+}
+export const enCredits = (p: Prix, n: number) => `${n} ${p.nom[n > 1 ? 1 : 0]}`;
+
+/** Prix tenu à jour ; null si le serveur ne le donne pas ou si tout est gratuit : rien n'est alors affiché. */
+export function usePrix(): Prix | null {
+  const [prix, setPrix] = useState<Prix | null>(null);
+  useEffect(() => {
+    const relire = async () => {
+      const r = await fetch('/api/prix').catch(() => null);
+      const p = r?.ok ? await r.json().catch(() => null) : null;
+      setPrix(p?.prix > 0 && Array.isArray(p.nom) ? p : null);
+    };
+    void relire();
+    window.addEventListener(PRIX_CHANGE, relire);
+    return () => window.removeEventListener(PRIX_CHANGE, relire);
+  }, []);
+  return prix;
+}
 export const grammaire = (req: GrammaireRequest) => post<GrammaireResult>('/api/grammaire', req);

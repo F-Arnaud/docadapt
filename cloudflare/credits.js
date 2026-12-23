@@ -9,6 +9,10 @@
 //   - les crédits offerts  : gratuits, ajoutés ou retirés par l'administrateur, sans date limite ;
 //   - les crédits achetés  : pour un futur paiement (rien ne les alimente aujourd'hui).
 //
+// TextEduc : la personne valide ses documents (photo, PDF, Word…), chacun prend une fois le prix, quel que soit le nombre
+// de pages ; la première création qui suit est comprise. Sans document, la création prend le prix (Arnaud, 23/12/2026).
+// La création prend les documents à son compte en écrivant son identifiant dans leur « note » : ils ne servent qu'une fois.
+//
 // Une génération se déroule en deux temps :
 //   1. ouvrirGeneration() réserve les crédits en UNE transaction : deux clics simultanés ne dépassent jamais le solde ;
 //   2. fin(true) valide, fin(false) rend les crédits. Sans nouvelle après 30 minutes (page fermée, panne), ils sont rendus.
@@ -30,6 +34,7 @@ export const REGLAGES_CREDITS = {
   nom: ["crédit", "crédits"],
 };
 const DELAI_ABANDON_MS = 30 * 60 * 1000;
+const DUREE_DOCUMENTS_MS = 7 * 24 * 3600 * 1000; // la création est comprise pendant 7 jours après la validation
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS credits_reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)",
@@ -110,6 +115,14 @@ async function reserver(db, { id, compte, mois, appli, cle, prix, parMois, bloqu
   return r[2].meta.changes > 0;
 }
 
+// ---- Documents de TextEduc validés, en attente de leur création
+const EN_ATTENTE = "compte = ?1 AND appli = ?2 AND type = 'document' AND statut = 'fait' AND note = '' AND ts > ?3";
+const depuis = () => new Date(Date.now() - DUREE_DOCUMENTS_MS).toISOString();
+/** Attribue les documents en attente à une création, en une opération : de deux créations simultanées, une seule est comprise. */
+const prendreDocuments = async (db, id, compte, appli) =>
+  (await db.prepare(`UPDATE credits_mouvements SET note = ?4 WHERE ${EN_ATTENTE}`).bind(compte, appli, depuis(), id).run()).meta.changes > 0;
+const libererDocuments = (db, id) => db.prepare("UPDATE credits_mouvements SET note = '' WHERE type = 'document' AND note = ?").bind(id);
+
 /** Rend les crédits d'une réservation, une seule fois. Ceux d'un mois terminé ne reviennent pas sur le mois courant. */
 async function rendre(db, id, conso = "{}") {
   await db.batch([
@@ -120,6 +133,7 @@ async function rendre(db, id, conso = "{}") {
        FROM credits_mouvements AS m WHERE m.id = ?1 AND m.statut = 'reserve' AND credits_comptes.compte = m.compte`,
     ).bind(id),
     db.prepare("UPDATE credits_mouvements SET statut = 'rendu', conso = ?2 WHERE id = ?1 AND statut = 'reserve'").bind(id, conso),
+    libererDocuments(db, id),
   ]);
 }
 
@@ -147,7 +161,7 @@ export async function creditsDuCompte(env, compte) {
     const [reglages, ligne, usage] = await Promise.all([
       lireReglagesCredits(db),
       db.prepare("SELECT * FROM credits_comptes WHERE compte = ?").bind(compte).first(),
-      db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(prix), 0) AS credits FROM credits_mouvements WHERE compte = ? AND mois = ? AND type = 'generation' AND statut <> 'rendu'").bind(compte, mois).first(),
+      db.prepare("SELECT COALESCE(SUM(type = 'generation'), 0) AS n, COALESCE(SUM(prix), 0) AS credits FROM credits_mouvements WHERE compte = ? AND mois = ? AND type IN ('generation', 'document') AND statut <> 'rendu'").bind(compte, mois).first(),
     ]);
     return { ...solde(ligne, reglages, mois), utilises: usage.credits, generations: usage.n, nom: reglages.nom, prix: reglages.prix, bloque: reglages.mode === "bloquer" };
   } catch (e) {
@@ -195,15 +209,42 @@ async function dejaCompte(request, kv) {
 const SANS_COMPTE = { refus: "", noter() {}, async fin() {} };
 
 /**
+ * Prix à afficher avant de valider des documents ou de créer ; null si personne n'est connecté ou en cas de panne.
+ * comprise : la prochaine création est déjà payée. reste : solde total, seulement s'il peut bloquer la personne.
+ */
+export async function prixAppli(request, env, appli) {
+  const db = env.BUDGET, kv = env.TESTEURS;
+  if (!db || !kv) return null;
+  try {
+    const admin = await adminConnecte(request, kv);
+    const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
+    if (!compte) return null;
+    await preparerCredits(db);
+    const [reglages, ligne, attente] = await Promise.all([
+      lireReglagesCredits(db),
+      db.prepare("SELECT * FROM credits_comptes WHERE compte = ?").bind(compte).first(),
+      db.prepare(`SELECT COUNT(*) AS n FROM credits_mouvements WHERE ${EN_ATTENTE}`).bind(compte, appli, depuis()).first(),
+    ]);
+    const bloque = reglages.mode === "bloquer" && !admin;
+    return { prix: reglages.prix[appli] ?? 1, nom: reglages.nom, comprise: attente.n > 0, reste: bloque ? solde(ligne, reglages).reste : null };
+  } catch (e) {
+    console.warn("credits", String(e));
+    return null;
+  }
+}
+
+/**
  * À appeler juste avant de lancer l'IA, une fois la demande vérifiée.
  *   refus            message à afficher si le solde ne suffit pas (mode « bloquer »), sinon ""
  *   noter(source, modele, entree, sortie, unites)   consommation d'un appel d'IA, pour le coût par compte
  *   fin(reussi)      à appeler dans tous les cas : valide ou rend les crédits
+ * document : document validé avant la création, au prix de l'application ; noté à part, ce n'est pas une génération.
+ * avecDocuments : création comprise si des documents viennent d'être validés, au prix normal sinon.
  * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi.
  * Personne non connectée : rien n'est noté. Administrateur : compté sur son compte s'il y est connecté, sinon
  * sur la ligne « admin » ; jamais sur les deux, et jamais bloqué.
  */
-export async function ouvrirGeneration(request, env, appli, { aide = false } = {}) {
+export async function ouvrirGeneration(request, env, appli, { aide = false, document = false, avecDocuments = false } = {}) {
   const db = env.BUDGET, kv = env.TESTEURS;
   if (!db || !kv) return SANS_COMPTE;
   try {
@@ -213,13 +254,14 @@ export async function ouvrirGeneration(request, env, appli, { aide = false } = {
     await preparerCredits(db);
     await rendreAbandons(db, compte);
     const reglages = await lireReglagesCredits(db);
-    const prix = aide ? 0 : reglages.prix[appli] ?? 1;
-    const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const id = crypto.randomUUID();
+    const comprise = avecDocuments && (await prendreDocuments(db, id, compte, appli));
+    const prix = aide || comprise ? 0 : reglages.prix[appli] ?? 1;
+    const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
-    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : "generation" }))) {
+    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : document ? "document" : "generation" }))) {
       const nom = reglages.nom[prix > 1 ? 1 : 0];
-      return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : cette génération en demande ${prix} ${nom}. Le compteur repart le 1er du mois. Votre solde : https://numeduc.fr/mon-compte` };
+      return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : "cette génération"} en demande ${prix} ${nom}. Le compteur repart le 1er du mois. Votre solde : https://numeduc.fr/mon-compte` };
     }
     const conso = {};
     let finie = false;

@@ -4,16 +4,15 @@ import { borne, cadreParDefaut, reperePage, redresser, tourner, toutLImage, type
 
 interface Props {
   photo: HTMLCanvasElement;
-  /** La page redressée, en JPEG (data URL), prête à être lue. */
-  onLire: (dataUrl: string) => void;
+  /** La page redressée, en JPEG (data URL), à ajouter aux documents. */
+  onAjouter: (dataUrl: string) => void;
   onAutrePhoto: () => void;
-  occupe: boolean;
 }
 
 const NOMS_COINS = ['haut gauche', 'haut droit', 'bas droit', 'bas gauche'];
 
 /** Cadrage de la photo : quatre coins orange à placer sur les bords de la feuille (comme Scan Manuscrit). */
-export function Cadrage({ photo, onLire, onAutrePhoto, occupe }: Props) {
+export function Cadrage({ photo, onAjouter, onAutrePhoto }: Props) {
   const [depart] = useState(() => reperePage(photo));
   const [source, setSource] = useState(photo);
   const [coins, setCoins] = useState<Coins>(() => depart ?? cadreParDefaut(photo));
@@ -148,11 +147,11 @@ export function Cadrage({ photo, onLire, onAutrePhoto, occupe }: Props) {
           <input type="checkbox" checked={lisibilite} onChange={(e) => setLisibilite(e.target.checked)} /> Améliorer la lisibilité
         </label>
         <span className="grow" />
-        <button type="button" onClick={onAutrePhoto} disabled={occupe}>
+        <button type="button" onClick={onAutrePhoto}>
           Autre photo
         </button>
-        <button type="button" className="primary" disabled={occupe} onClick={() => onLire(redresser(source, coins, lisibilite).toDataURL('image/jpeg', 0.85))}>
-          Lire le texte →
+        <button type="button" className="primary" onClick={() => onAjouter(redresser(source, coins, lisibilite).toDataURL('image/jpeg', 0.85))}>
+          Ajouter cette page →
         </button>
       </div>
     </div>

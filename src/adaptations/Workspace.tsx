@@ -5,6 +5,7 @@ import { Aide } from '../components/Aide';
 import { LayoutPanel } from '../components/LayoutPanel';
 import { analyze, annotateSheet, type GrammarView, type Labels } from '../lib/grammar';
 import { SheetView } from '../components/SheetView';
+import { PrixCreation } from '../components/PrixCreation';
 import { adapt } from '../lib/api';
 import { download, exportDocx, safeName } from '../lib/exportDocx';
 import type { Layout, Sheet } from '../lib/sheet';
@@ -205,6 +206,7 @@ export function Workspace({ doc, layout, onLayout }: Props) {
     <div className="workspace">
       <aside className="options" aria-label="Options de la fiche">
         <p className="options-intro">Cochez ce que vous voulez sur la fiche :</p>
+        <PrixCreation />
 
         <Module
           icon="🧩"

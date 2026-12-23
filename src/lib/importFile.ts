@@ -123,7 +123,8 @@ export async function importFile(file: File, onStatus: (s: string) => void): Pro
     onStatus('Conversion du document…');
     try {
       return { name, text: (await ocr(await readDataUrl(file))).text, via: 'ocr' };
-    } catch {
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('/mon-compte')) throw e; // plus assez de crédits
       throw new Error(
         `Ce format (.${ext}) n'a pas pu être lu. Ouvrez-le dans Word ou LibreOffice et enregistrez-le en .docx ou en PDF.`,
       );
