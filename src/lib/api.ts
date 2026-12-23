@@ -37,13 +37,24 @@ export interface Prix {
 }
 export const enCredits = (p: Prix, n: number) => `${n} ${p.nom[n > 1 ? 1 : 0]}`;
 
+/** Le solde change aussi dans les autres applications : relu au retour sur la page, puis toutes les 30 s. */
+const relirePrix = () => {
+  if (!document.hidden) window.dispatchEvent(new Event(PRIX_CHANGE));
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', relirePrix);
+  document.addEventListener('visibilitychange', relirePrix);
+  setInterval(relirePrix, 30_000);
+}
+
 /** Prix tenu à jour ; null si le serveur ne le donne pas ou si tout est gratuit : rien n'est alors affiché. */
 export function usePrix(): Prix | null {
   const [prix, setPrix] = useState<Prix | null>(null);
   useEffect(() => {
     const relire = async () => {
       const r = await fetch('/api/prix').catch(() => null);
-      const p = r?.ok ? await r.json().catch(() => null) : null;
+      if (!r?.ok) return; // réseau coupé : on garde le dernier prix connu
+      const p = await r.json().catch(() => null);
       setPrix(p?.prix > 0 && Array.isArray(p.nom) ? p : null);
     };
     void relire();
