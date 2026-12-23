@@ -34,13 +34,15 @@
   ],
   "env": {
     // Version Play Store : même code, sa propre adresse et sa propre clé Mistral.
-    // Pas d'espace TESTEURS : elle reste ouverte, sans compte (choix du 23/12/2026).
+    // Pas d'espace TESTEURS : sans compte quand elle est ouverte (choix du 23/12/2026).
     "app": {
       "name": "texteduc-app",
       "routes": [{ "pattern": "app-texteduc.numeduc.fr", "custom_domain": true }],
       "durable_objects": { "bindings": [{ "name": "RELAIS_PHOTO", "class_name": "RelaisPhoto" }] },
       "migrations": [{ "tag": "relais-photo-v1", "new_sqlite_classes": ["RelaisPhoto"] }],
-      "vars": { "COMPTEUR_CLE": "numadapt-app" },
+      // Version fermée le temps de la préparer pour le Play Store : pages renvoyées vers le web, API coupée.
+      // Pour la rouvrir : retirer FERMEE_VERS et republier.
+      "vars": { "COMPTEUR_CLE": "numadapt-app", "FERMEE_VERS": "https://texteduc.numeduc.fr/" },
       "d1_databases": [
         { "binding": "BUDGET", "database_name": "numeduc-budget", "database_id": "7ecf097b-4993-4474-bc35-08afdbcdd959" }
       ]
