@@ -3,7 +3,7 @@ import { Aide } from './Aide';
 import { Cadrage } from './Cadrage';
 import { FenetreQR } from './FenetreQR';
 import { ConseilsPhoto } from './PageTelephone';
-import { ocr } from '../lib/api';
+import { ocr, signalerImport } from '../lib/api';
 import { cleanText, importFile } from '../lib/importFile';
 import { chargerImage } from '../lib/photo';
 import { surOrdinateur } from '../lib/relais';
@@ -54,9 +54,9 @@ export function DocInput({ doc, onChange }: Props) {
     setError('');
     setStatus('Lecture du texte de la photo… quelques secondes.');
     try {
-      const text = cleanText((await ocr(dataUrl)).text).normalize('NFC');
-      if (!text.trim()) throw new Error('Aucun texte n’a été trouvé sur cette photo.');
       const suite = !!doc.text.trim();
+      const text = cleanText((await ocr(dataUrl, suite ? 'suite' : 'nouveau')).text).normalize('NFC');
+      if (!text.trim()) throw new Error('Aucun texte n’a été trouvé sur cette photo.');
       onChange({ title: doc.title || guessTitle(text, 'Photo'), text: suite ? `${doc.text.trimEnd()}\n\n${text}` : text });
       setPhoto(null);
       setStatus(suite ? 'Texte de la photo ajouté à la suite. Relisez-le et corrigez les mots mal lus.' : 'Texte de la photo lu. Relisez-le et corrigez les mots mal lus.');
@@ -82,6 +82,7 @@ export function DocInput({ doc, onChange }: Props) {
       const r = await importFile(file, setStatus);
       const text = (r.via === 'ocr' ? cleanText(r.text) : r.text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim()).normalize('NFC');
       if (!text) throw new Error("Aucun texte n'a été trouvé dans ce fichier.");
+      if (r.via !== 'ocr') void signalerImport('nouveau');
       onChange({ title: guessTitle(text, r.name), text });
       setStatus(`« ${r.name} » importé. Vous pouvez corriger le texte ci-dessous si besoin.`);
     } catch (e) {

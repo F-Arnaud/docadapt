@@ -111,19 +111,20 @@ export async function importFile(file: File, onStatus: (s: string) => void): Pro
     const text = await pdfText(await file.arrayBuffer()).catch(() => '');
     if (text.replace(/\s/g, '').length > 50) return { name, text, via: 'pdf' };
     onStatus('PDF scanné : reconnaissance du texte (OCR)…');
-    return { name, text: (await ocr(await readDataUrl(file))).text, via: 'ocr' };
+    return { name, text: (await ocr(await readDataUrl(file), 'nouveau')).text, via: 'ocr' };
   }
   if (file.type.startsWith('image/')) {
     onStatus('Préparation de la photo…');
     const dataUrl = await imageDataUrl(file);
     onStatus("Reconnaissance du texte de l'image (OCR)…");
-    return { name, text: (await ocr(dataUrl)).text, via: 'ocr' };
+    return { name, text: (await ocr(dataUrl, 'nouveau')).text, via: 'ocr' };
   }
   if (ext === 'doc' || ext === 'odt' || ext === 'rtf') {
     onStatus('Conversion du document…');
     try {
-      return { name, text: (await ocr(await readDataUrl(file))).text, via: 'ocr' };
-    } catch {
+      return { name, text: (await ocr(await readDataUrl(file), 'nouveau')).text, via: 'ocr' };
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('/mon-compte')) throw e; // plus assez de crédits
       throw new Error(
         `Ce format (.${ext}) n'a pas pu être lu. Ouvrez-le dans Word ou LibreOffice et enregistrez-le en .docx ou en PDF.`,
       );

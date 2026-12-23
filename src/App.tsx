@@ -3,6 +3,8 @@ import { Workspace } from './adaptations/Workspace';
 import { Aide, AideVisible } from './components/Aide';
 import { DocInput, type Doc } from './components/DocInput';
 import { PageTelephone } from './components/PageTelephone';
+import { PrixCreation } from './components/PrixCreation';
+import { signalerImport } from './lib/api';
 import { codeRelaisDeLaPage } from './lib/relais';
 import { DEFAULT_LAYOUT, type Layout } from './lib/sheet';
 
@@ -218,9 +220,10 @@ export default function App() {
               </Aide>
             </h2>
             <DocInput doc={doc} onChange={setDoc} />
+            <PrixCreation />
             <div className="row actions">
               {doc.text && (
-                <button type="button" className="link" onClick={() => setDoc({ title: '', text: '' })}>
+                <button type="button" className="link" onClick={() => { setDoc({ title: '', text: '' }); void signalerImport('efface'); }}>
                   Effacer le document
                 </button>
               )}
