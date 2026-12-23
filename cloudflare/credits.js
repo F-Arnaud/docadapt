@@ -2,7 +2,7 @@
 // exoeduc, pictoeduc, texteduc ; l'original est numeduc/src/credits.js).
 //
 // Chaque compte a un nombre de crédits par mois ; une génération en coûte plus ou moins selon l'application.
-// Tout se règle sur numeduc.fr/admin/credits : crédits par mois, prix par application, nom affiché, blocage ou non.
+// Tout se règle sur numeduc.fr/admin/utilisateurs : crédits par mois, prix par application, nom affiché, blocage ou non.
 //
 // Trois réserves, dépensées dans cet ordre et jamais mélangées :
 //   - les crédits du mois  : gratuits, remis à neuf le 1er (heure de Paris), non reportés ;
@@ -16,14 +16,17 @@
 //
 // Base D1 « numeduc-budget » (lien BUDGET) :
 //   credits_reglages    réglages de la page d'administration
-//   credits_comptes     solde courant, une ligne par adresse
+//   credits_comptes     solde courant, une ligne par adresse (et « admin » : session administrateur sans compte)
 //   credits_mouvements  historique (générations, ajouts, retraits) ; ni contenu, ni adresse IP
 import { adminConnecte, compteReconnu } from "./acces-testeurs.js";
+
+/** Ligne des générations faites avec la session administrateur, sans compte connecté. Jamais une adresse. */
+export const COMPTE_ADMIN = "admin";
 
 export const REGLAGES_CREDITS = {
   mode: "compter", // "compter" : rien n'est refusé ; "bloquer" : refus quand le solde ne suffit plus
   par_mois: 30,
-  prix: { exoeduc: 1, texteduc: 1, pictoeduc: 1, fluxeduc: 3 },
+  prix: { exoeduc: 1, texteduc: 1, pictoeduc: 1, fluxeduc: 3, scan: 1 },
   nom: ["crédit", "crédits"],
 };
 const DELAI_ABANDON_MS = 30 * 60 * 1000;
@@ -197,19 +200,21 @@ const SANS_COMPTE = { refus: "", noter() {}, async fin() {} };
  *   noter(source, modele, entree, sortie, unites)   consommation d'un appel d'IA, pour le coût par compte
  *   fin(reussi)      à appeler dans tous les cas : valide ou rend les crédits
  * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi.
- * Personne non connectée : rien n'est noté. Administrateur : compté s'il a un compte, jamais bloqué.
+ * Personne non connectée : rien n'est noté. Administrateur : compté sur son compte s'il y est connecté, sinon
+ * sur la ligne « admin » ; jamais sur les deux, et jamais bloqué.
  */
 export async function ouvrirGeneration(request, env, appli, { aide = false } = {}) {
   const db = env.BUDGET, kv = env.TESTEURS;
   if (!db || !kv) return SANS_COMPTE;
   try {
-    const compte = await compteReconnu(request, kv);
+    const admin = await adminConnecte(request, kv);
+    const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return SANS_COMPTE;
     await preparerCredits(db);
     await rendreAbandons(db, compte);
     const reglages = await lireReglagesCredits(db);
     const prix = aide ? 0 : reglages.prix[appli] ?? 1;
-    const bloquer = !aide && reglages.mode === "bloquer" && !(await adminConnecte(request, kv));
+    const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const id = crypto.randomUUID();
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
     if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : "generation" }))) {
