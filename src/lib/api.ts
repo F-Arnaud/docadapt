@@ -12,7 +12,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     throw new Error('Pas de connexion au serveur. Vérifiez votre connexion internet.');
   }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `Erreur du serveur (${r.status}).`);
+  if (!r.ok) throw new Error(data.error || data.message || `Erreur du serveur (${r.status}).`);
   return data as T;
 }
 

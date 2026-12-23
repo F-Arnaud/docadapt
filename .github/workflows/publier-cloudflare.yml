@@ -57,5 +57,6 @@ jobs:
         if: steps.acces.outputs.ok == 'true'
         run: |
           for h in texteduc.numeduc.fr app-texteduc.numeduc.fr; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" "https://$h/"); echo "$h -> $code"; [ "$code" = "200" ]
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Accept: text/html" "https://$h/"); echo "$h -> $code"
+            [ "$code" = "200" ] || [ "$code" = "302" ] # 302 : compte obligatoire (interrupteur de numeduc.fr/admin)
           done

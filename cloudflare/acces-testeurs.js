@@ -3,8 +3,14 @@
 //
 // L'interrupteur est UNE valeur dans l'espace KV « numeduc-testeurs » (clé reglage:acces) :
 //   "tous"      -> tout le monde entre (valeur par défaut, aussi si la clé manque) ;
+//   "inscrits"  -> il faut un compte NumEduc (numeduc.fr/inscription) ; un testeur confirmé en a un d'office ;
 //   "testeurs"  -> seules les personnes inscrites ET dont l'adresse est confirmée entrent.
-// On la change depuis la page https://numeduc.fr/testeur-admin (code administrateur).
+// On la change depuis la page https://numeduc.fr/admin (code administrateur).
+// Une application peut aussi être réservée à elle seule, quel que soit l'interrupteur : variable
+// ACCES = "testeurs" dans son wrangler.jsonc (ExoEduc depuis le 22/12/2026).
+//
+// Comptes : fiche utilisateur:<email> (src/comptes.js du dépôt numeduc). Le cookie est le même pour un
+// compte et pour un testeur : il ne prouve que l'adresse, c'est la fiche relue qui donne les droits.
 //
 // La personne est reconnue grâce au cookie « numeduc_testeur », posé sur numeduc.fr et tous ses
 // sous-domaines quand elle clique sur le lien reçu par mail. Le cookie est signé avec la clé
@@ -48,7 +54,7 @@ function egal(a, b) {
 export async function modeAcces(kv) {
   if (!kv) return "tous";
   const v = await kv.get("reglage:acces", { cacheTtl: CACHE_S });
-  return v === "testeurs" ? "testeurs" : "tous";
+  return v === "testeurs" || v === "inscrits" ? v : "tous";
 }
 
 // Valeur du cookie : v1.<email en base64url>.<expiration en secondes>.<signature>
@@ -68,28 +74,46 @@ function lireCookie(request) {
   return "";
 }
 
-// Renvoie l'adresse du testeur reconnu (cookie valide + fiche confirmée), sinon "".
-export async function testeurReconnu(request, kv) {
+// Adresse prouvée par le cookie (signature et date valides), sinon "". Ne donne aucun droit à elle seule.
+export async function emailDuCookie(request, kv) {
   if (!kv) return "";
   const m = /^(v1\.([A-Za-z0-9_-]+)\.(\d{9,12}))\.([A-Za-z0-9_-]{40,60})$/.exec(lireCookie(request));
   if (!m) return "";
   if (Number(m[3]) * 1000 < Date.now()) return "";
   if (!egal(await signer(kv, "testeur|" + m[1]), m[4])) return "";
-  let email;
-  try { email = texteDepuisB64url(m[2]); } catch { return ""; }
+  try { return texteDepuisB64url(m[2]); } catch { return ""; }
+}
+
+// Renvoie l'adresse du testeur reconnu (cookie valide + fiche confirmée), sinon "".
+export async function testeurReconnu(request, kv) {
+  const email = await emailDuCookie(request, kv);
+  if (!email) return "";
   const fiche = await kv.get("testeur:" + email, { type: "json", cacheTtl: CACHE_S });
   return fiche && fiche.statut === "confirme" ? email : "";
 }
 
+// Renvoie l'adresse de la personne connectée : testeur confirmé ou compte NumEduc, sinon "".
+export async function compteReconnu(request, kv) {
+  const testeur = await testeurReconnu(request, kv);
+  if (testeur) return testeur;
+  const email = await emailDuCookie(request, kv);
+  if (!email) return "";
+  return (await kv.get("utilisateur:" + email, { type: "json", cacheTtl: CACHE_S })) ? email : "";
+}
+
 // À appeler en tête du fetch() d'un Worker d'application. Renvoie null si l'accès est permis,
-// sinon la réponse à renvoyer (page -> renvoi vers numeduc.fr/testeur ; API -> 401).
+// sinon la réponse à renvoyer (page -> renvoi vers numeduc.fr/testeur ou /inscription ; API -> 401).
 export async function verifierAcces(request, env) {
   const kv = env.TESTEURS;
-  if ((await modeAcces(kv)) !== "testeurs") return null;
-  if (await testeurReconnu(request, kv)) return null;
+  const mode = env.ACCES === "testeurs" ? "testeurs" : await modeAcces(kv);
+  if (mode === "tous") return null;
+  const inscrits = mode === "inscrits";
+  if ((await adminConnecte(request, kv)) || (await (inscrits ? compteReconnu : testeurReconnu)(request, kv))) return null;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) {
-    return new Response(JSON.stringify({ erreur: "acces_testeurs", message: "Application réservée aux testeurs NumEduc : inscription sur https://numeduc.fr/testeur" }), {
+    return new Response(JSON.stringify(inscrits
+      ? { erreur: "acces_inscrits", message: "Il faut un compte NumEduc gratuit pour utiliser cette application : https://numeduc.fr/inscription" }
+      : { erreur: "acces_testeurs", message: "Application réservée aux testeurs NumEduc : inscription sur https://numeduc.fr/testeur" }), {
       status: 401,
       headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
     });
@@ -97,9 +121,46 @@ export async function verifierAcces(request, env) {
   // Fichiers (scripts, images...) : seule la page d'entrée renvoie vers l'inscription.
   const accept = request.headers.get("Accept") || "";
   if (request.method === "GET" && !accept.includes("text/html")) {
-    return new Response("Réservé aux testeurs NumEduc", { status: 401, headers: { "Cache-Control": "no-store" } });
+    return new Response(inscrits ? "Compte NumEduc nécessaire" : "Réservé aux testeurs NumEduc", { status: 401, headers: { "Cache-Control": "no-store" } });
   }
-  const cible = new URL("https://numeduc.fr/testeur");
+  const cible = new URL(inscrits ? "https://numeduc.fr/inscription" : "https://numeduc.fr/testeur");
   cible.searchParams.set("retour", url.origin + url.pathname);
   return new Response(null, { status: 302, headers: { Location: cible.toString(), "Cache-Control": "no-store" } });
+}
+
+// ---------------------------------------------------------------- Session administrateur commune
+// Arnaud entre son code une seule fois, sur numeduc.fr/admin. Le site pose alors le cookie
+// « numeduc_admin » (numeduc.fr et tous ses sous-domaines, 90 jours), signé avec la même clé que le
+// cookie testeur. Les applis (ExoEduc, PictoEduc…) le lisent pour afficher et autoriser leurs boutons
+// « Supprimer » : elles n'ont plus de champ « code administrateur ».
+export const COOKIE_ADMIN = "numeduc_admin";
+const DUREE_ADMIN_JOURS = 90;
+
+export async function fabriquerCookieAdmin(kv) {
+  const exp = Math.floor(Date.now() / 1000) + DUREE_ADMIN_JOURS * 86400;
+  const corps = "v1." + exp;
+  const valeur = corps + "." + (await signer(kv, "admin|" + corps));
+  return `${COOKIE_ADMIN}=${valeur}; Domain=numeduc.fr; Path=/; Max-Age=${DUREE_ADMIN_JOURS * 86400}; Secure; HttpOnly; SameSite=Lax`;
+}
+
+export function effacerCookieAdmin() {
+  return `${COOKIE_ADMIN}=; Domain=numeduc.fr; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`;
+}
+
+// true si la requête porte une session administrateur valide.
+export async function adminConnecte(request, kv) {
+  if (!kv) return false;
+  const brut = request.headers.get("Cookie") || "";
+  let valeur = "";
+  for (const part of brut.split(/;\s*/)) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i) === COOKIE_ADMIN) valeur = part.slice(i + 1);
+  }
+  const m = /^(v1\.(\d{9,12}))\.([A-Za-z0-9_-]{40,60})$/.exec(valeur);
+  if (!m || Number(m[2]) * 1000 < Date.now()) return false;
+  try {
+    return egal(await signer(kv, "admin|" + m[1]), m[3]);
+  } catch {
+    return false;
+  }
 }
