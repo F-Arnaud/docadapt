@@ -34,6 +34,9 @@ export const REGLAGES_CREDITS = {
   nom: ["crédit", "crédits"],
 };
 const DELAI_ABANDON_MS = 30 * 60 * 1000;
+// Services gratuits (grammaire, textes courts, photos de FluxEduc) : plafond sur 24 heures par compte et par clé de
+// comptage, contre les robots seulement. Un document entier demande jusqu'à une quarantaine d'appels à la grammaire.
+export const AIDES_PAR_JOUR = 1000;
 const DUREE_DOCUMENTS_MS = 7 * 24 * 3600 * 1000; // la création est comprise pendant 7 jours après la validation
 
 const SCHEMA = [
@@ -100,7 +103,7 @@ export function reporter(db, id, compte) {
   ).bind(id, compte, new Date().toISOString());
 }
 
-async function reserver(db, { id, compte, mois, appli, cle, prix, parMois, bloquer, type }) {
+async function reserver(db, { id, compte, mois, appli, cle, prix, parMois, bloquer, type, plafond = 0 }) {
   const r = await db.batch([
     ...ouvrirCompte(db, compte, mois),
     db.prepare(
@@ -108,8 +111,9 @@ async function reserver(db, { id, compte, mois, appli, cle, prix, parMois, bloqu
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'reserve', ?8,
          -MIN(?8, m), -MIN(MAX(0, ?8 - m), o), -MIN(MAX(0, ?8 - m - o), a), MAX(0, ?8 - m - o - a)
        FROM (SELECT MAX(0, ?9 - pris_mois) AS m, offerts AS o, achetes AS a FROM credits_comptes WHERE compte = ?2)
-       WHERE ?10 = 0 OR m + o + a >= ?8`,
-    ).bind(id, compte, new Date().toISOString(), mois, type, appli, cle, prix, parMois, bloquer ? 1 : 0),
+       WHERE (?10 = 0 OR m + o + a >= ?8)
+         AND (?11 = 0 OR (SELECT COUNT(*) FROM credits_mouvements WHERE compte = ?2 AND type = ?5 AND cle = ?7 AND ts > ?12) < ?11)`,
+    ).bind(id, compte, new Date().toISOString(), mois, type, appli, cle, prix, parMois, bloquer ? 1 : 0, plafond, new Date(Date.now() - 24 * 3600 * 1000).toISOString()),
     reporter(db, id, compte),
   ]);
   return r[2].meta.changes > 0;
@@ -242,11 +246,11 @@ export async function prixAppli(request, env, appli) {
  *   fin(reussi)      à appeler dans tous les cas : valide ou rend les crédits
  * document : document validé avant la création, au prix de l'application ; noté à part, ce n'est pas une génération.
  * avecDocuments : création comprise si des documents viennent d'être validés, au prix normal sinon.
- * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi.
+ * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi ; aidesMax appels au plus sur 24 heures.
  * Personne non connectée : rien n'est noté. Administrateur : compté sur son compte s'il y est connecté, sinon
  * sur la ligne « admin » ; jamais sur les deux, et jamais bloqué.
  */
-export async function ouvrirGeneration(request, env, appli, { aide = false, document = false, avecDocuments = false } = {}) {
+export async function ouvrirGeneration(request, env, appli, { aide = false, aidesMax = AIDES_PAR_JOUR, document = false, avecDocuments = false } = {}) {
   const db = env.BUDGET, kv = env.TESTEURS;
   if (!db || !kv) return SANS_COMPTE;
   try {
@@ -261,7 +265,8 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, docu
     const prix = aide || comprise ? 0 : reglages.prix[appli] ?? 1;
     const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
-    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : document ? "document" : "generation" }))) {
+    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : document ? "document" : "generation", plafond: aide && !admin ? aidesMax : 0 }))) {
+      if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
       return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : "cette génération"} en demande ${prix} ${nom}. Le compteur repart le 1er du mois. Votre solde : https://numeduc.fr/mon-compte` };
     }
