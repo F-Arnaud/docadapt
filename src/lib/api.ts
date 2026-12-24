@@ -30,6 +30,8 @@ export interface Prix {
   /** Prix d'un document, ou d'une création sans document. */
   prix: number;
   nom: [string, string];
+  /** Participant à une formation : rien à payer, solde affiché par ∞. */
+  illimite?: boolean;
   /** La prochaine création est comprise avec les documents déjà validés. */
   comprise: boolean;
   /** Solde de la personne ; null s'il ne peut pas la bloquer. */
@@ -55,7 +57,7 @@ export function usePrix(): Prix | null {
       const r = await fetch('/api/prix').catch(() => null);
       if (!r?.ok) return; // réseau coupé : on garde le dernier prix connu
       const p = await r.json().catch(() => null);
-      setPrix(p?.prix > 0 && Array.isArray(p.nom) ? p : null);
+      setPrix((p?.prix > 0 || p?.illimite) && Array.isArray(p.nom) ? p : null);
     };
     void relire();
     window.addEventListener(PRIX_CHANGE, relire);

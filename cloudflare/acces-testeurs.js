@@ -4,7 +4,7 @@
 // L'interrupteur est UNE valeur dans l'espace KV « numeduc-testeurs » (clé reglage:acces) :
 //   "tous"      -> tout le monde entre (valeur par défaut, aussi si la clé manque) ;
 //   "inscrits"  -> il faut un compte NumEduc (numeduc.fr/inscription) ; un testeur confirmé en a un d'office ;
-//   "testeurs"  -> seules les personnes inscrites ET dont l'adresse est confirmée entrent.
+//   "testeurs"  -> seuls les testeurs confirmés et les participants à une formation entrent.
 // On la change depuis la page https://numeduc.fr/admin (code administrateur).
 // Une application peut aussi être réservée à elle seule, quel que soit l'interrupteur : variable
 // ACCES = "testeurs" dans son wrangler.jsonc (ExoEduc depuis le 22/12/2026).
@@ -101,6 +101,20 @@ export async function compteReconnu(request, kv) {
   return (await kv.get("utilisateur:" + email, { type: "json", cacheTtl: CACHE_S })) ? email : "";
 }
 
+// Participant à une formation : fiche.formation = { depuis, jusqu } sur son compte, posée dans /admin/utilisateurs.
+// Il ouvre toutes les applications web, FluxEduc compris, avec des crédits illimités (credits.js).
+// jusqu : dernier jour inclus (AAAA-MM-JJ, heure de Paris), "" = sans date de fin.
+export function formationEnCours(fiche) {
+  const f = fiche && fiche.formation;
+  return !!f && (!f.jusqu || f.jusqu >= new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date()));
+}
+export async function compteEnFormation(kv, email) {
+  return !!email && formationEnCours(await kv.get("utilisateur:" + email, { type: "json", cacheTtl: CACHE_S }));
+}
+export async function participantReconnu(request, kv) {
+  return !!kv && compteEnFormation(kv, await emailDuCookie(request, kv));
+}
+
 // À appeler en tête du fetch() d'un Worker d'application. Renvoie null si l'accès est permis,
 // sinon la réponse à renvoyer (page -> renvoi vers numeduc.fr/testeur ou /inscription ; API -> 401).
 export async function verifierAcces(request, env) {
@@ -109,6 +123,7 @@ export async function verifierAcces(request, env) {
   if (mode === "tous") return null;
   const inscrits = mode === "inscrits";
   if ((await adminConnecte(request, kv)) || (await (inscrits ? compteReconnu : testeurReconnu)(request, kv))) return null;
+  if (!inscrits && (await participantReconnu(request, kv))) return null;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) {
     return new Response(JSON.stringify(inscrits
