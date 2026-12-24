@@ -52,7 +52,8 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
   // Documents ajoutés, lus seulement quand la personne les valide : c'est là que les crédits sont pris.
   const [documents, setDocuments] = useState<Ajout[]>([]);
   const [lecture, setLecture] = useState(false);
-  const prix = usePrix();
+  const prixLu = usePrix();
+  const prix = prixLu?.illimite ? null : prixLu; // accès formation : aucun prix à annoncer
   const cout = prix ? prix.prix * documents.length : 0;
   const manque = prix?.reste != null && cout > prix.reste;
   useEffect(() => onAttente(documents.length > 0), [documents.length > 0]);

@@ -22,7 +22,7 @@
 //   credits_reglages    réglages de la page d'administration
 //   credits_comptes     solde courant, une ligne par adresse (et « admin » : session administrateur sans compte)
 //   credits_mouvements  historique (générations, ajouts, retraits) ; ni contenu, ni adresse IP
-import { adminConnecte, compteReconnu } from "./acces-testeurs.js";
+import { adminConnecte, compteEnFormation, compteReconnu } from "./acces-testeurs.js";
 
 /** Ligne des générations faites avec la session administrateur, sans compte connecté. Jamais une adresse. */
 export const COMPTE_ADMIN = "admin";
@@ -163,12 +163,13 @@ export async function creditsDuCompte(env, compte) {
     const db = env.BUDGET, mois = moisParis();
     await preparerCredits(db);
     await rendreAbandons(db, compte);
-    const [reglages, ligne, usage] = await Promise.all([
+    const [illimite, reglages, ligne, usage] = await Promise.all([
+      compteEnFormation(env.TESTEURS, compte),
       lireReglagesCredits(db),
       db.prepare("SELECT * FROM credits_comptes WHERE compte = ?").bind(compte).first(),
       db.prepare("SELECT COALESCE(SUM(type = 'generation'), 0) AS n, COALESCE(SUM(prix), 0) AS credits FROM credits_mouvements WHERE compte = ? AND mois = ? AND type IN ('generation', 'document') AND statut <> 'rendu'").bind(compte, mois).first(),
     ]);
-    return { ...solde(ligne, reglages, mois), utilises: usage.credits, generations: usage.n, nom: reglages.nom, prix: reglages.prix, bloque: reglages.mode === "bloquer" };
+    return { ...solde(ligne, reglages, mois), utilises: usage.credits, generations: usage.n, nom: reglages.nom, prix: reglages.prix, bloque: reglages.mode === "bloquer" && !illimite, illimite };
   } catch (e) {
     console.warn("credits", String(e));
     return null;
@@ -215,7 +216,7 @@ const SANS_COMPTE = { refus: "", noter() {}, async fin() {} };
 
 /**
  * Prix à afficher avant de valider des documents ou de créer ; null si personne n'est connecté ou en cas de panne.
- * comprise : la prochaine création est déjà payée. reste : solde total, seulement s'il peut bloquer la personne.
+ * illimite : participant à une formation, prix 0. comprise : la prochaine création est déjà payée. reste : solde total, seulement s'il peut bloquer la personne.
  */
 export async function prixAppli(request, env, appli) {
   const db = env.BUDGET, kv = env.TESTEURS;
@@ -226,13 +227,14 @@ export async function prixAppli(request, env, appli) {
     if (!compte) return null;
     await preparerCredits(db);
     await rendreAbandons(db, compte);
-    const [reglages, ligne, attente] = await Promise.all([
+    const [illimite, reglages, ligne, attente] = await Promise.all([
+      compteEnFormation(kv, compte),
       lireReglagesCredits(db),
       db.prepare("SELECT * FROM credits_comptes WHERE compte = ?").bind(compte).first(),
       db.prepare(`SELECT COUNT(*) AS n FROM credits_mouvements WHERE ${EN_ATTENTE}`).bind(compte, appli, depuis()).first(),
     ]);
-    const bloque = reglages.mode === "bloquer" && !admin;
-    return { prix: reglages.prix[appli] ?? 1, nom: reglages.nom, comprise: attente.n > 0, reste: bloque ? solde(ligne, reglages).reste : null };
+    const bloque = reglages.mode === "bloquer" && !admin && !illimite;
+    return { prix: illimite ? 0 : reglages.prix[appli] ?? 1, nom: reglages.nom, ...(illimite && { illimite }), comprise: attente.n > 0, reste: bloque ? solde(ligne, reglages).reste : null };
   } catch (e) {
     console.warn("credits", String(e));
     return null;
@@ -247,6 +249,7 @@ export async function prixAppli(request, env, appli) {
  * document : document validé avant la création, au prix de l'application ; noté à part, ce n'est pas une génération.
  * avecDocuments : création comprise si des documents viennent d'être validés, au prix normal sinon.
  * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi ; aidesMax appels au plus sur 24 heures.
+ * Participant à une formation : tout est noté, au prix de 0, donc son solde ne bouge pas et ne le bloque jamais.
  * Personne non connectée : rien n'est noté. Administrateur : compté sur son compte s'il y est connecté, sinon
  * sur la ligne « admin » ; jamais sur les deux, et jamais bloqué.
  */
@@ -262,7 +265,7 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     const reglages = await lireReglagesCredits(db);
     const id = crypto.randomUUID();
     const comprise = avecDocuments && (await prendreDocuments(db, id, compte, appli));
-    const prix = aide || comprise ? 0 : reglages.prix[appli] ?? 1;
+    const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : reglages.prix[appli] ?? 1;
     const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
     if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : document ? "document" : "generation", plafond: aide && !admin ? aidesMax : 0 }))) {
