@@ -111,7 +111,7 @@ describe('TextEduc : un crédit par document validé, première création compri
     await t.lire();
     const avant = t.appelsIA();
     const r = await t.lire();
-    expect([r.statut, r.corps.error?.includes('ce document en demande 1 crédit'), t.appelsIA() - avant]).toEqual([429, true, 0]);
+    expect([r.statut, r.corps.error?.includes('plus de crédits'), t.appelsIA() - avant]).toEqual([429, true, 0]);
     expect((await t.importer()).statut).toBe(429);
     expect([(await t.creer()).statut, (await t.creer()).statut, t.pris()]).toEqual([200, 429, 1]);
   });
