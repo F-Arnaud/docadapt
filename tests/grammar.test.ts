@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSpacing, buildTrous } from '../src/adaptations/builders';
-import { annotateSheet, chunkPhrases, docPhrases, fonctionShort, natureShort } from '../src/lib/grammar';
+import { annotateSheet, chunkPhrases, docPhrases, fonctionShort, mesurer, natureShort } from '../src/lib/grammar';
 import { buildGrammairePrompt, normalizeGrammaire } from '../api/_lib/grammaire';
 
 const TEXTE = "Le chat mange la souris. L'enfant regarde le ciel bleu.\nIl pleut.";
@@ -11,6 +11,13 @@ describe('grammaire', () => {
     expect(p).toHaveLength(3);
     expect(p[1].map((m) => m.w)).toEqual(["L'", 'enfant', 'regarde', 'le', 'ciel', 'bleu']);
     expect(p[2][0]).toEqual({ i: 11, w: 'Il' });
+  });
+  it('compte les pages à payer, sans les élisions', () => {
+    const mesure = (n: number) => mesurer(Array.from({ length: n / 10 }, () => 'Le chat noir de l’école mange dix belles petites souris.').join(' '));
+    expect(mesurer(TEXTE)).toEqual({ mots: 12, pages: 1, truncated: false });
+    expect(mesure(500)).toMatchObject({ mots: 500, pages: 1 });
+    expect(mesure(510)).toMatchObject({ mots: 510, pages: 2 });
+    expect(mesure(5000)).toMatchObject({ pages: 3, truncated: true });
   });
   it('regroupe les phrases en lots', () => {
     const chunks = chunkPhrases(docPhrases(TEXTE), 7);

@@ -13,11 +13,12 @@ import ocr from '../api/ocr.js';
 import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
 import { verifierAcces } from './acces-testeurs.js';
-import { ENTETE_PAGES, lirePages, tranches } from '../shared/pages.js';
+import { ENTETE_ANALYSE } from '../shared/types.js';
+import { ENTETE_PAGES, lirePages, MOTS_PAR_PAGE, tranches } from '../shared/pages.js';
 import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
 import { brancherCompteur, compterDocument, generationEnCours } from '../api/_lib/compteur-budget.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/credits.js)
-import { ouvrirGeneration, prixAppli } from './credits.js';
+import { optionPayee, ouvrirGeneration, prixAppli } from './credits.js';
 
 // Durable Object du relais photo ordinateur ↔ téléphone.
 export { RelaisPhoto } from './relais';
@@ -123,6 +124,12 @@ export function versionFermee(url: URL, env: { FERMEE_VERS?: string }): Response
   return new Response(null, { status: 302, headers: { Location: env.FERMEE_VERS, 'Cache-Control': 'no-store' } });
 }
 
+/** Nombre de mots d'un lot de grammaire. Une demande mal formée est refusée ensuite par api/grammaire.ts. */
+async function motsEnvoyes(request: Request): Promise<number> {
+  const corps = (await request.clone().json().catch(() => null)) as { phrases?: unknown } | null;
+  return Array.isArray(corps?.phrases) ? corps.phrases.flat().length : 0;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -147,19 +154,38 @@ export default {
       await credits.fin(true);
       return json(200, {});
     }
+    // Grammaire : prix pris une fois pour tout le texte, selon ses pages, quand la personne la demande ; rendu si rien n'a pu être analysé.
+    if (/^\/api\/grammaire\/(ouvrir|annuler)$/.test(url.pathname) && request.method === 'POST') {
+      if (request.headers.get('Origin') !== url.origin) return json(403, { error: 'Requête refusée.' });
+      if (url.pathname.endsWith('annuler')) {
+        await (await optionPayee(request, env, request.headers.get(ENTETE_ANALYSE))).annuler();
+        return json(200, {});
+      }
+      const pages = lirePages(request.headers.get(ENTETE_PAGES));
+      if (!pages) return json(400, { error: 'Rechargez la page pour analyser ce texte.' });
+      // Le double des mots payés : les élisions (l', d'…) et les mots oubliés, renvoyés une fois, ne se paient pas.
+      const analyse = await ouvrirGeneration(request, env, 'texteduc', { option: 'grammaire', quantite: pages, contenance: pages * MOTS_PAR_PAGE * 2 });
+      return analyse.refus ? json(429, { error: analyse.refus }) : json(200, { id: analyse.id ?? '' });
+    }
     if (url.pathname.startsWith('/api/')) {
       const handler = API[url.pathname.slice(5).replace(/\/$/, '')];
       if (!handler) return json(404, { error: 'Adresse inconnue.' });
       if (request.method !== 'POST') return appelerApi(handler, request, env);
       // Crédits du compte : une adaptation (texte à trous, questions) = une génération, rendue si elle échoue.
-      // Un document lu par l'IA prend aussi ce prix, par tranche de 10 pages ; api/ocr.ts ne fait lire que les pages payées. La première création est alors comprise.
-      // La grammaire (plusieurs appels par document) est gratuite, son coût est suivi.
-      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler === grammaire, document: handler === ocr, quantite: handler === ocr ? tranches(lirePages(request.headers.get(ENTETE_PAGES))) : 1, avecDocuments: handler === adapt });
+      // Un document lu par l'IA prend aussi ce prix, par tranche de 5 pages ; api/ocr.ts ne fait lire que les pages payées. La première création est alors comprise.
+      // La grammaire est payée à son ouverture (ci-dessus) ; ses appels ne prennent rien de plus, leur coût est suivi.
+      const analyse = handler === grammaire ? await optionPayee(request, env, request.headers.get(ENTETE_ANALYSE), await motsEnvoyes(request)) : null;
+      if (analyse?.refus) return json(402, { error: analyse.refus });
+      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler === grammaire, aidesMax: 0, document: handler === ocr, quantite: handler === ocr ? tranches(lirePages(request.headers.get(ENTETE_PAGES))) : 1, avecDocuments: handler === adapt });
       if (credits.refus) return json(429, { error: credits.refus });
       const reponse = await generationEnCours.run(credits, () => appelerApi(handler, request, env));
       const recu = reponse.ok && handler !== grammaire ? await reponse.clone().json() : null;
       const cree = reponse.ok && (handler === adapt ? contientDocument(recu) : handler !== ocr || !!(recu as { text: string }).text.trim());
       if (cree && handler === adapt) await compterDocument(env, request.headers.get('X-NumEduc-Compteur'));
+      if (analyse) {
+        const etiquettes = reponse.ok ? ((await reponse.clone().json()) as { mots: object }).mots : {};
+        await (Object.keys(etiquettes).length ? analyse.servie() : analyse.echec());
+      }
       await credits.fin(cree);
       return reponse;
     }

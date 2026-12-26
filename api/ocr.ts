@@ -14,7 +14,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (dataUrl.length > MAX_DATA_URL) {
       throw new HttpError(413, 'Fichier trop lourd pour la reconnaissance de texte (10 Mo maximum).');
     }
-    // Un crédit par tranche de 10 pages : l'IA ne lit que les pages payées, même si le nombre annoncé est faux.
+    // Un crédit par tranche de 5 pages : l'IA ne lit que les pages payées, même si le nombre annoncé est faux.
     const pages = lirePages(header(req, ENTETE_PAGES));
     const pdf = dataUrl.startsWith('data:application/pdf') || dataUrl.slice(0, 200).includes(',JVBERi');
     if (pdf && !pages) throw new HttpError(400, 'Rechargez la page, puis ajoutez de nouveau votre PDF.');

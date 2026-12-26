@@ -31,7 +31,7 @@ interface Ajout {
   pages?: number;
 }
 
-/** Anciens formats lus par l'IA sans que leurs pages puissent être comptées avant : seules les 10 premières sont lues. */
+/** Anciens formats lus par l'IA sans que leurs pages puissent être comptées avant : seules les premières (une tranche) sont lues. */
 const SANS_PAGES = /\.(doc|odt|rtf)$/i;
 const EXTENSIONS = /\.(txt|md|docx?|pdf|odt|rtf)$/i;
 

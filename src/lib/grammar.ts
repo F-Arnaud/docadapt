@@ -1,6 +1,7 @@
 // Option « Grammaire » : analyse de la nature et de la fonction des mots du document.
+import { pagesDeTexte } from '../../shared/pages';
 import type { GrammaireLabel, GrammairePhrase } from '../../shared/types';
-import { grammaire } from './api';
+import { annulerAnalyse, grammaire, ouvrirAnalyse } from './api';
 import { blankWidth, type Block, type Run, type Sheet } from './sheet';
 import { norm, paragraphs, sentences, tokenize } from './text';
 
@@ -63,8 +64,53 @@ export function chunkPhrases(phrases: GrammairePhrase[], max = 150): GrammairePh
 }
 
 export const MAX_WORDS = 1500;
-/** Résultats déjà obtenus, par texte (y compris partiels, pour ne relancer que ce qui manque). */
-const cache = new Map<string, Labels>();
+/** Analyses payées, par texte : étiquettes obtenues (même partielles, pour ne relancer que ce qui manque) et identifiant. */
+interface Analyse {
+  id: string;
+  labels: Labels;
+}
+const cache = new Map<string, Analyse>();
+/** La dernière est gardée sur l'appareil, comme le document : recharger la page ne la fait pas payer deux fois. */
+const CLE = 'docadapt.analyse';
+function payee(text: string): Analyse | undefined {
+  if (!cache.has(text)) {
+    try {
+      const a = JSON.parse(localStorage.getItem(CLE) ?? 'null');
+      if (a?.text === text) cache.set(text, { id: a.id, labels: a.labels });
+    } catch {
+      /* rien de gardé */
+    }
+  }
+  return cache.get(text);
+}
+function garder(text: string, a: Analyse) {
+  cache.set(text, a);
+  try {
+    localStorage.setItem(CLE, JSON.stringify({ text, ...a }));
+  } catch {
+    /* mémoire de l'appareil pleine : gardée jusqu'au rechargement */
+  }
+}
+/** L'analyse de ce texte est déjà payée : l'afficher ou la reprendre ne coûte rien. */
+export const analysePayee = (text: string) => !!payee(text);
+/** Les phrases qui seront analysées : les premières, jusqu'à MAX_WORDS mots. */
+function phrasesGardees(text: string) {
+  const all = docPhrases(text);
+  let count = 0;
+  const kept: GrammairePhrase[] = [];
+  for (const p of all) {
+    if (count + p.length > MAX_WORDS) break;
+    kept.push(p);
+    count += p.length;
+  }
+  return { kept, truncated: kept.length < all.length };
+}
+/** Ce que l'enseignant paie : ses mots, sans les élisions, et les pages que cela fait. */
+export function mesurer(text: string) {
+  const { kept, truncated } = phrasesGardees(text);
+  const mots = kept.flat().filter((m) => !/['’]$/.test(m.w)).length;
+  return { mots, pages: pagesDeTexte(mots), truncated };
+}
 
 export interface AnalyzeResult {
   labels: Labels;
@@ -76,22 +122,18 @@ export interface AnalyzeResult {
 /**
  * Analyse le document par petits lots envoyés en parallèle ; `onPartial` reçoit les étiquettes
  * au fur et à mesure pour les afficher sans attendre la fin. Chaque lot est réessayé une fois.
+ * Prend le prix de l'option si ce texte n'est pas encore payé ; il est rendu si rien n'a pu être analysé.
  */
 export async function analyze(
   text: string,
   onProgress?: (done: number, total: number) => void,
   onPartial?: (labels: Labels) => void,
 ): Promise<AnalyzeResult> {
-  const all = docPhrases(text);
-  let count = 0;
-  const kept: GrammairePhrase[] = [];
-  for (const p of all) {
-    if (count + p.length > MAX_WORDS) break;
-    kept.push(p);
-    count += p.length;
-  }
-  const truncated = kept.length < all.length;
-  const labels: Labels = { ...(cache.get(text) ?? {}) };
+  const { kept, truncated } = phrasesGardees(text);
+  const deja = payee(text);
+  const id = deja?.id ?? (await ouvrirAnalyse(mesurer(text).pages));
+  const labels: Labels = { ...(deja?.labels ?? {}) };
+  garder(text, { id, labels });
   const chunks = chunkPhrases(kept, 40).filter((c) => c.flat().some((m) => !labels[m.i]));
   let done = 0;
   let failed = 0;
@@ -105,14 +147,19 @@ export async function analyze(
       let ok = false;
       for (let attempt = 0; attempt < 2 && !ok; attempt++) {
         try {
-          Object.assign(labels, (await grammaire(withTexts(c))).mots);
+          Object.assign(labels, (await grammaire(withTexts(c), id)).mots);
           ok = true;
         } catch (e) {
           lastError = e;
+          // Analyse trop ancienne : inutile d'envoyer la suite, il faudra la relancer.
+          if ((e as { status?: number }).status === 402) {
+            queue.length = 0;
+            break;
+          }
         }
       }
       if (!ok) failed++;
-      cache.set(text, { ...labels });
+      garder(text, { id, labels: { ...labels } });
       onPartial?.({ ...labels });
       onProgress?.(++done, chunks.length);
     }
@@ -124,17 +171,23 @@ export async function analyze(
     const retry = chunkPhrases(missing, 40);
     await Promise.all(
       retry.map((c) =>
-        grammaire(withTexts(c))
+        grammaire(withTexts(c), id)
           .then((r) => {
             for (const [k, v] of Object.entries(r.mots)) if (!labels[Number(k)]) labels[Number(k)] = v;
-            cache.set(text, { ...labels });
+            garder(text, { id, labels: { ...labels } });
             onPartial?.({ ...labels });
           })
           .catch(() => {}),
       ),
     );
   }
-  if (chunks.length && failed === chunks.length) throw lastError;
+  const refusee = (lastError as { status?: number } | undefined)?.status === 402;
+  if (refusee || !Object.keys(labels).length) {
+    cache.delete(text);
+    localStorage.removeItem(CLE);
+    if (!refusee) await annulerAnalyse(id).catch(() => {}); // sinon, rendus tout seuls après 30 minutes
+    throw lastError ?? new Error('Aucun mot n’a pu être analysé.');
+  }
   return { labels, truncated, failed };
 }
 
