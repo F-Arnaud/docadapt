@@ -1,11 +1,11 @@
 // Crédits par compte NumEduc (fichier commun, recopié tel quel dans les Workers des applications :
 // exoeduc, pictoeduc, texteduc ; l'original est numeduc/src/credits.js).
 //
-// Chaque compte a un nombre de crédits par mois ; une génération en coûte plus ou moins selon l'application.
-// Tout se règle sur numeduc.fr/admin/utilisateurs : crédits par mois, prix par application, nom affiché, blocage ou non.
+// Chaque compte reçoit des crédits gratuits une seule fois, à l'inscription (Arnaud, 26/12/2026) ; une génération en coûte plus ou moins selon l'application.
+// Tout se règle sur numeduc.fr/admin/utilisateurs : crédits à l'inscription, prix par application, nom affiché, blocage ou non.
 //
 // Trois réserves, dépensées dans cet ordre et jamais mélangées :
-//   - les crédits du mois  : gratuits, remis à neuf le 1er (heure de Paris), non reportés ;
+//   - les crédits de l'inscription : gratuits, donnés une fois, sans date limite ;
 //   - les crédits offerts  : gratuits, ajoutés ou retirés par l'administrateur, sans date limite ;
 //   - les crédits achetés  : pour un futur paiement (rien ne les alimente aujourd'hui).
 //
@@ -21,6 +21,7 @@
 // Base D1 « numeduc-budget » (lien BUDGET) :
 //   credits_reglages    réglages de la page d'administration
 //   credits_comptes     solde courant, une ligne par adresse (et « admin » : session administrateur sans compte)
+//                       gratuits : reçus à l'inscription ; pris_mois : ce qui en est dépensé, tous mois confondus (nom d'origine)
 //   credits_mouvements  historique (générations, ajouts, retraits) ; ni contenu, ni adresse IP
 import { adminConnecte, compteEnFormation, compteReconnu } from "./acces-testeurs.js";
 
@@ -29,7 +30,7 @@ export const COMPTE_ADMIN = "admin";
 
 export const REGLAGES_CREDITS = {
   mode: "compter", // "compter" : rien n'est refusé ; "bloquer" : refus quand le solde ne suffit plus
-  par_mois: 30,
+  inscription: 30, // un changement ne vaut que pour les comptes ouverts ensuite
   prix: { exoeduc: 1, texteduc: 1, pictoeduc: 1, fluxeduc: 3, scan: 1, grammaire: 1 },
   nom: ["crédit", "crédits"],
 };
@@ -44,7 +45,7 @@ const DUREE_DOCUMENTS_MS = 7 * 24 * 3600 * 1000; // la création est comprise pe
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS credits_reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)",
   `CREATE TABLE IF NOT EXISTS credits_comptes (
-    compte TEXT PRIMARY KEY, mois TEXT NOT NULL, pris_mois INTEGER NOT NULL DEFAULT 0,
+    compte TEXT PRIMARY KEY, mois TEXT NOT NULL, gratuits INTEGER NOT NULL DEFAULT 30, pris_mois INTEGER NOT NULL DEFAULT 0,
     offerts INTEGER NOT NULL DEFAULT 0, achetes INTEGER NOT NULL DEFAULT 0, maj TEXT NOT NULL)`,
   // d_mois, d_offerts, d_achetes : effet du mouvement sur chaque réserve (négatif = dépensé).
   // hors_credit : ce qui dépassait le solde (mode « compter »). conso : { "source|modèle": [entrée, sortie, unités] }.
@@ -79,19 +80,15 @@ export async function lireReglagesCredits(db) {
   for (const a of Object.keys(prix)) prix[a] = entier(lus.prix && lus.prix[a], 1000) ?? prix[a];
   return {
     mode: lus.mode === "bloquer" ? "bloquer" : d.mode,
-    par_mois: entier(lus.par_mois, 100000) ?? d.par_mois,
+    inscription: entier(lus.inscription, 100000) ?? d.inscription,
     prix,
     nom: Array.isArray(lus.nom) && lus.nom.length === 2 && lus.nom.every((n) => typeof n === "string" && n) ? lus.nom : d.nom,
   };
 }
 
-/** Ligne du compte présente et au mois courant : à placer en tête de chaque transaction. */
-export function ouvrirCompte(db, compte, mois) {
-  const ts = new Date().toISOString();
-  return [
-    db.prepare("INSERT OR IGNORE INTO credits_comptes (compte, mois, maj) VALUES (?, ?, ?)").bind(compte, mois, ts),
-    db.prepare("UPDATE credits_comptes SET mois = ?, pris_mois = 0 WHERE compte = ? AND mois < ?").bind(mois, compte, mois),
-  ];
+/** Donne ses crédits gratuits à un compte neuf, sans effet sur un compte existant : à placer en tête de chaque transaction. */
+export function ouvrirCompte(db, compte, gratuits) {
+  return db.prepare("INSERT OR IGNORE INTO credits_comptes (compte, mois, gratuits, maj) VALUES (?, ?, ?, ?)").bind(compte, moisParis(), gratuits, new Date().toISOString());
 }
 
 /** Reporte sur le solde l'effet du mouvement enregistré juste avant (rien s'il a été refusé). */
@@ -105,20 +102,20 @@ export function reporter(db, id, compte) {
   ).bind(id, compte, new Date().toISOString());
 }
 
-async function reserver(db, { id, compte, mois, appli, cle, prix, parMois, bloquer, type, plafond = 0, note = "" }) {
+async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "" }) {
   const r = await db.batch([
-    ...ouvrirCompte(db, compte, mois),
+    ouvrirCompte(db, compte, gratuits),
     db.prepare(
       `INSERT INTO credits_mouvements (id, compte, ts, mois, type, appli, cle, statut, prix, d_mois, d_offerts, d_achetes, hors_credit, note)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'reserve', ?8,
-         -MIN(?8, m), -MIN(MAX(0, ?8 - m), o), -MIN(MAX(0, ?8 - m - o), a), MAX(0, ?8 - m - o - a), ?13
-       FROM (SELECT MAX(0, ?9 - pris_mois) AS m, offerts AS o, achetes AS a FROM credits_comptes WHERE compte = ?2)
-       WHERE (?10 = 0 OR m + o + a >= ?8)
-         AND (?11 = 0 OR (SELECT COUNT(*) FROM credits_mouvements WHERE compte = ?2 AND type = ?5 AND cle = ?7 AND ts > ?12) < ?11)`,
-    ).bind(id, compte, new Date().toISOString(), mois, type, appli, cle, prix, parMois, bloquer ? 1 : 0, plafond, new Date(Date.now() - 24 * 3600 * 1000).toISOString(), note),
+         -MIN(?8, m), -MIN(MAX(0, ?8 - m), o), -MIN(MAX(0, ?8 - m - o), a), MAX(0, ?8 - m - o - a), ?12
+       FROM (SELECT MAX(0, gratuits - pris_mois) AS m, offerts AS o, achetes AS a FROM credits_comptes WHERE compte = ?2)
+       WHERE (?9 = 0 OR m + o + a >= ?8)
+         AND (?10 = 0 OR (SELECT COUNT(*) FROM credits_mouvements WHERE compte = ?2 AND type = ?5 AND cle = ?7 AND ts > ?11) < ?10)`,
+    ).bind(id, compte, new Date().toISOString(), mois, type, appli, cle, prix, bloquer ? 1 : 0, plafond, new Date(Date.now() - 24 * 3600 * 1000).toISOString(), note),
     reporter(db, id, compte),
   ]);
-  return r[2].meta.changes > 0;
+  return r[1].meta.changes > 0;
 }
 
 // ---- Documents de TextEduc validés, en attente de leur création
@@ -129,12 +126,12 @@ const prendreDocuments = async (db, id, compte, appli) =>
   (await db.prepare(`UPDATE credits_mouvements SET note = ?4 WHERE ${EN_ATTENTE}`).bind(compte, appli, depuis(), id).run()).meta.changes > 0;
 const libererDocuments = (db, id) => db.prepare("UPDATE credits_mouvements SET note = '' WHERE type = 'document' AND note = ?").bind(id);
 
-/** Rend les crédits d'une réservation, une seule fois. Ceux d'un mois terminé ne reviennent pas sur le mois courant. */
+/** Rend les crédits d'une réservation, une seule fois. */
 async function rendre(db, id, conso = "{}") {
   await db.batch([
     db.prepare(
       `UPDATE credits_comptes SET
-         pris_mois = CASE WHEN credits_comptes.mois = m.mois THEN pris_mois + m.d_mois ELSE pris_mois END,
+         pris_mois = pris_mois + m.d_mois,
          offerts = offerts - m.d_offerts, achetes = achetes - m.d_achetes
        FROM credits_mouvements AS m WHERE m.id = ?1 AND m.statut = 'reserve' AND credits_comptes.compte = m.compte`,
     ).bind(id),
@@ -151,11 +148,11 @@ export async function rendreAbandons(db, compte = null) {
 }
 
 /** Solde d'un compte à partir de sa ligne (absente : compte neuf). */
-export function solde(ligne, reglages, mois = moisParis()) {
-  const pris = ligne && ligne.mois === mois ? ligne.pris_mois : 0;
+export function solde(ligne, reglages) {
+  const gratuits = ligne ? ligne.gratuits : reglages.inscription;
   const offerts = ligne ? ligne.offerts : 0, achetes = ligne ? ligne.achetes : 0;
-  const duMois = Math.max(0, reglages.par_mois - pris);
-  return { par_mois: reglages.par_mois, reste_mois: duMois, offerts, achetes, reste: duMois + offerts + achetes };
+  const resteGratuits = Math.max(0, gratuits - (ligne ? ligne.pris_mois : 0));
+  return { gratuits, reste_gratuits: resteGratuits, offerts, achetes, reste: resteGratuits + offerts + achetes };
 }
 
 /** Ce que voit la personne sur « Mon compte » ; null si le compteur est indisponible. */
@@ -171,7 +168,7 @@ export async function creditsDuCompte(env, compte) {
       db.prepare("SELECT * FROM credits_comptes WHERE compte = ?").bind(compte).first(),
       db.prepare("SELECT COALESCE(SUM(type = 'generation'), 0) AS n, COALESCE(SUM(prix), 0) AS credits FROM credits_mouvements WHERE compte = ? AND mois = ? AND type IN ('generation', 'document', 'option') AND statut <> 'rendu'").bind(compte, mois).first(),
     ]);
-    return { ...solde(ligne, reglages, mois), utilises: usage.credits, generations: usage.n, nom: reglages.nom, prix: reglages.prix, bloque: reglages.mode === "bloquer" && !illimite, illimite };
+    return { ...solde(ligne, reglages), utilises: usage.credits, generations: usage.n, nom: reglages.nom, prix: reglages.prix, bloque: reglages.mode === "bloquer" && !illimite, illimite };
   } catch (e) {
     console.warn("credits", String(e));
     return null;
@@ -273,10 +270,10 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : (reglages.prix[option || appli] ?? 1) * quantite;
     const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
-    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "" }))) {
+    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "" }))) {
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
-      return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : option ? "cette option" : "cette génération"} en demande ${prix} ${nom}. Le compteur repart le 1er du mois. Votre solde : https://numeduc.fr/mon-compte` };
+      return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : option ? "cette option" : "cette génération"} en demande ${prix} ${nom}. Pour en obtenir d’autres, écrivez-nous : https://numeduc.fr/contact. Votre solde : https://numeduc.fr/mon-compte` };
     }
     const conso = {};
     let finie = false;
