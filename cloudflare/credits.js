@@ -273,7 +273,9 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "" }))) {
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
-      return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : option ? "cette option" : "cette génération"} en demande ${prix} ${nom}. Pour en obtenir d’autres, écrivez-nous : https://numeduc.fr/contact. Votre solde : https://numeduc.fr/mon-compte` };
+      const ligne = await db.prepare("SELECT gratuits, pris_mois, offerts, achetes FROM credits_comptes WHERE compte = ?").bind(compte).first();
+      if (solde(ligne, reglages).reste <= 0) return { ...SANS_COMPTE, refus: `Vous n’avez plus de ${reglages.nom[1]}. Votre solde : https://numeduc.fr/mon-compte` };
+      return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : option ? "cette option" : "cette génération"} en demande ${prix} ${nom}. Votre solde : https://numeduc.fr/mon-compte` };
     }
     const conso = {};
     let finie = false;
