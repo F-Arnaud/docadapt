@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
+import { ENTETE_PAGES } from '../../shared/pages';
 import type { AdaptRequest, GrammaireRequest, GrammaireResult } from '../../shared/types';
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body: unknown, enTetes: Record<string, string> = {}): Promise<T> {
   let r: Response;
   try {
     r = await fetch(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...enTetes },
       body: JSON.stringify(body),
     });
   } catch {
@@ -22,12 +23,13 @@ const PRIX_CHANGE = 'texteduc:prix';
 const puisPrix = <T>(p: Promise<T>) => p.finally(() => window.dispatchEvent(new Event(PRIX_CHANGE)));
 
 export const adapt = <T>(req: AdaptRequest) => puisPrix(post<T>('/api/adapt', req));
-export const ocr = (dataUrl: string) => puisPrix(post<{ text: string }>('/api/ocr', { dataUrl }));
+const enTetePages = (pages?: number): Record<string, string> => (pages ? { [ENTETE_PAGES]: String(pages) } : {});
+export const ocr = (dataUrl: string, pages?: number) => puisPrix(post<{ text: string }>('/api/ocr', { dataUrl }, enTetePages(pages)));
 /** Document lu dans le navigateur : prend son prix, comme un document lu par l'IA. */
-export const validerDocument = () => puisPrix(post('/api/document', {}));
+export const validerDocument = (pages?: number) => puisPrix(post('/api/document', {}, enTetePages(pages)));
 
 export interface Prix {
-  /** Prix d'un document, ou d'une création sans document. */
+  /** Prix d'un document (par tranche de 10 pages), ou d'une création sans document. */
   prix: number;
   nom: [string, string];
   /** Participant à une formation : rien à payer, solde affiché par ∞. */

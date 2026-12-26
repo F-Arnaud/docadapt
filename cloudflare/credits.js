@@ -9,8 +9,8 @@
 //   - les crédits offerts  : gratuits, ajoutés ou retirés par l'administrateur, sans date limite ;
 //   - les crédits achetés  : pour un futur paiement (rien ne les alimente aujourd'hui).
 //
-// TextEduc : la personne valide ses documents (photo, PDF, Word…), chacun prend une fois le prix, quel que soit le nombre
-// de pages ; la première création qui suit est comprise. Sans document, la création prend le prix (Arnaud, 23/12/2026).
+// TextEduc : la personne valide ses documents (photo, PDF, Word…), chacun prend le prix, multiplié par
+// le nombre de tranches de 10 pages entamées pour un PDF ; la première création qui suit est comprise. Sans document, la création prend le prix (Arnaud, 23/12/2026).
 // La création prend les documents à son compte en écrivant son identifiant dans leur « note » : ils ne servent qu'une fois.
 //
 // Une génération se déroule en deux temps :
@@ -247,13 +247,14 @@ export async function prixAppli(request, env, appli) {
  *   noter(source, modele, entree, sortie, unites)   consommation d'un appel d'IA, pour le coût par compte
  *   fin(reussi)      à appeler dans tous les cas : valide ou rend les crédits
  * document : document validé avant la création, au prix de l'application ; noté à part, ce n'est pas une génération.
+ * quantite : multiplie le prix (tranches de 10 pages d'un document).
  * avecDocuments : création comprise si des documents viennent d'être validés, au prix normal sinon.
  * aide : petit service gratuit pour la personne (0 crédit), dont le coût est quand même suivi ; aidesMax appels au plus sur 24 heures.
  * Participant à une formation : tout est noté, au prix de 0, donc son solde ne bouge pas et ne le bloque jamais.
  * Personne non connectée : rien n'est noté. Administrateur : compté sur son compte s'il y est connecté, sinon
  * sur la ligne « admin » ; jamais sur les deux, et jamais bloqué.
  */
-export async function ouvrirGeneration(request, env, appli, { aide = false, aidesMax = AIDES_PAR_JOUR, document = false, avecDocuments = false } = {}) {
+export async function ouvrirGeneration(request, env, appli, { aide = false, aidesMax = AIDES_PAR_JOUR, document = false, quantite = 1, avecDocuments = false } = {}) {
   const db = env.BUDGET, kv = env.TESTEURS;
   if (!db || !kv) return SANS_COMPTE;
   try {
@@ -265,7 +266,7 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     const reglages = await lireReglagesCredits(db);
     const id = crypto.randomUUID();
     const comprise = avecDocuments && (await prendreDocuments(db, id, compte, appli));
-    const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : reglages.prix[appli] ?? 1;
+    const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : (reglages.prix[appli] ?? 1) * quantite;
     const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
     if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, parMois: reglages.par_mois, bloquer, type: aide ? "aide" : document ? "document" : "generation", plafond: aide && !admin ? aidesMax : 0 }))) {

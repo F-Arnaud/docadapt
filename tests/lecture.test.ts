@@ -41,29 +41,31 @@ async function preparer(parMois: number, prix = 1) {
   regler.run('par_mois', String(parMois));
   regler.run('prix', JSON.stringify({ texteduc: prix }));
   let appelsIA = 0;
-  const poster = async (chemin: string, corps: unknown, reponseIA: unknown, status = 200) => {
-    vi.stubGlobal('fetch', async () => {
+  let envoye: { pages?: string } = {};
+  const poster = async (chemin: string, corps: unknown, reponseIA: unknown, status = 200, pages = 0) => {
+    vi.stubGlobal('fetch', async (_: string, o: { body: string }) => {
       appelsIA++;
+      envoye = JSON.parse(o.body);
       return Response.json(reponseIA, { status });
     });
-    const r = await appeler(chemin, { method: 'POST', body: JSON.stringify(corps) });
+    const r = await appeler(chemin, { method: 'POST', body: JSON.stringify(corps), headers: pages ? { 'X-TextEduc-Pages': String(pages) } : {} });
     return { statut: r.status, corps: (await r.json()) as { text?: string; error?: string } };
   };
-  const lire = (pages = ['Le chat dort.'], status = 200) =>
-    poster('/api/ocr', { dataUrl: 'data:application/pdf;base64,AAAA' }, { pages: pages.map((markdown) => ({ markdown })) }, status);
+  const lire = (pages = ['Le chat dort.'], status = 200, annoncees = pages.length) =>
+    poster('/api/ocr', { dataUrl: 'data:application/pdf;base64,AAAA' }, { pages: pages.map((markdown) => ({ markdown })) }, status, annoncees);
   const creer = (mots: string[] = ['chat']) =>
     poster('/api/adapt', { kind: 'trous', text: 'Le chat dort sur le tapis du salon.' }, { choices: [{ message: { content: JSON.stringify({ mots_cles: mots }) } }], usage: {} });
-  const importer = () => poster('/api/document', {}, {});
+  const importer = (pages = 0) => poster('/api/document', {}, {}, 200, pages);
   const pris = () => (BUDGET.sql.prepare('SELECT pris_mois AS n FROM credits_comptes').get() as { n: number } | undefined)?.n ?? 0;
   const documents = () => (BUDGET.sql.prepare('SELECT COALESCE(SUM(requetes), 0) AS n FROM conso').get() as { n: number }).n;
   const prixAffiche = async () => (await appeler('/api/prix')).json();
-  return { sql: BUDGET.sql, lire, creer, importer, pris, documents, prixAffiche, appelsIA: () => appelsIA };
+  return { sql: BUDGET.sql, lire, creer, importer, pris, documents, prixAffiche, appelsIA: () => appelsIA, pagesLues: () => envoye.pages };
 }
 
 describe('TextEduc : un crédit par document validé, première création comprise', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('prend 1 crédit par document, quel que soit le nombre de pages, et comprend la création', async () => {
+  it('prend 1 crédit par document de 10 pages au plus, et comprend la création', async () => {
     const t = await preparer(30);
     await t.lire(['page 1', 'page 2', 'page 3']);
     await t.importer();
@@ -120,5 +122,28 @@ describe('TextEduc : un crédit par document validé, première création compri
     const t = await preparer(30, 2);
     await t.lire();
     expect(await t.prixAffiche()).toEqual({ prix: 2, nom: ['crédit', 'crédits'], comprise: true, reste: 28 });
+  });
+  it('prend 1 crédit par tranche de 10 pages, et ne fait lire que les pages payées', async () => {
+    for (const [pages, credits, lues] of [[1, 1, '0-9'], [10, 1, '0-9'], [11, 2, '0-19'], [20, 2, '0-19'], [100, 10, '0-99']] as const) {
+      const t = await preparer(30);
+      await t.lire(['page'], 200, pages);
+      expect([pages, t.pris(), t.pagesLues()]).toEqual([pages, credits, lues]);
+      await t.importer(pages);
+      expect(t.pris()).toBe(2 * credits);
+      await t.creer();
+      expect(t.pris()).toBe(2 * credits);
+    }
+  });
+  it('rend toutes les tranches d’un PDF illisible, et refuse avant de lire si le solde ne suffit pas', async () => {
+    const t = await preparer(3);
+    await t.lire(['x'], 500, 25);
+    expect(t.pris()).toBe(0);
+    const avant = t.appelsIA();
+    const r = await t.lire(['x'], 200, 31);
+    expect([r.statut, r.corps.error?.includes('ce document en demande 4 crédits'), t.appelsIA() - avant, t.pris()]).toEqual([429, true, 0, 0]);
+  });
+  it('refuse sans rien prendre un PDF dont le nombre de pages manque', async () => {
+    const t = await preparer(30);
+    expect([(await t.lire(['x'], 200, 0)).statut, t.appelsIA(), t.pris()]).toEqual([400, 0, 0]);
   });
 });

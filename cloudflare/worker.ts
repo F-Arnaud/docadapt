@@ -13,6 +13,7 @@ import ocr from '../api/ocr.js';
 import type { ApiRequest, ApiResponse } from '../api/_lib/http.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/acces-testeurs.js)
 import { verifierAcces } from './acces-testeurs.js';
+import { ENTETE_PAGES, lirePages, tranches } from '../shared/pages.js';
 import { handleRelais, PREFIXE_RELAIS, type DONamespace } from './relais';
 import { brancherCompteur, compterDocument, generationEnCours } from '../api/_lib/compteur-budget.js';
 // @ts-expect-error fichier JavaScript commun aux Workers des applis NumEduc (copie de numeduc/src/credits.js)
@@ -138,9 +139,10 @@ export default {
     }
     if (url.pathname === '/api/prix' && request.method === 'GET') return json(200, await prixAppli(request, env, 'texteduc'));
     // Document validé dont le texte est lu par le navigateur (Word, PDF avec du texte) : même prix qu'un document lu par l'IA.
+    // Ses pages sont comptées par le navigateur, sans contrôle : cette lecture ne coûte rien.
     if (url.pathname === '/api/document' && request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin) return json(403, { error: 'Requête refusée.' });
-      const credits = await ouvrirGeneration(request, env, 'texteduc', { document: true });
+      const credits = await ouvrirGeneration(request, env, 'texteduc', { document: true, quantite: tranches(lirePages(request.headers.get(ENTETE_PAGES))) });
       if (credits.refus) return json(429, { error: credits.refus });
       await credits.fin(true);
       return json(200, {});
@@ -150,9 +152,9 @@ export default {
       if (!handler) return json(404, { error: 'Adresse inconnue.' });
       if (request.method !== 'POST') return appelerApi(handler, request, env);
       // Crédits du compte : une adaptation (texte à trous, questions) = une génération, rendue si elle échoue.
-      // Un document lu par l'IA prend aussi ce prix, quel que soit son nombre de pages ; la première création est alors comprise.
+      // Un document lu par l'IA prend aussi ce prix, par tranche de 10 pages ; api/ocr.ts ne fait lire que les pages payées. La première création est alors comprise.
       // La grammaire (plusieurs appels par document) est gratuite, son coût est suivi.
-      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler === grammaire, document: handler === ocr, avecDocuments: handler === adapt });
+      const credits = await ouvrirGeneration(request, env, 'texteduc', { aide: handler === grammaire, document: handler === ocr, quantite: handler === ocr ? tranches(lirePages(request.headers.get(ENTETE_PAGES))) : 1, avecDocuments: handler === adapt });
       if (credits.refus) return json(429, { error: credits.refus });
       const reponse = await generationEnCours.run(credits, () => appelerApi(handler, request, env));
       const recu = reponse.ok && handler !== grammaire ? await reponse.clone().json() : null;
