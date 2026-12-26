@@ -20,7 +20,7 @@ export class HttpError extends Error {
   }
 }
 
-function header(req: ApiRequest, name: string): string | undefined {
+export function header(req: ApiRequest, name: string): string | undefined {
   const v = req.headers[name.toLowerCase()];
   return Array.isArray(v) ? v[0] : v;
 }

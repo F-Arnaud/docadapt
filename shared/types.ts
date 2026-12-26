@@ -27,6 +27,9 @@ export type AdaptResult = TrousResult | QcmResult;
 
 // Analyse grammaticale (option « Grammaire »).
 
+/** Analyse payée une fois, puis envoyée en petits lots : son identifiant accompagne chaque lot. */
+export const ENTETE_ANALYSE = 'X-TextEduc-Analyse';
+
 /** Une phrase à analyser : ses mots, numérotés dans l'ordre du document. */
 export type GrammairePhrase = { i: number; w: string }[];
 

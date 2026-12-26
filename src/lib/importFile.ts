@@ -46,10 +46,26 @@ export async function imageDataUrl(file: File, maxSide = 2400, quality = 0.85): 
   }
 }
 
-async function pdfText(buf: ArrayBuffer): Promise<string> {
+async function ouvrirPdf(buf: ArrayBuffer) {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  return pdfjs.getDocument({ data: buf }).promise;
+}
+
+/** Nombre de pages d'un PDF, qui fixe son prix. */
+export async function pagesPdf(file: File): Promise<number> {
+  try {
+    const doc = await ouvrirPdf(await file.arrayBuffer());
+    const n = doc.numPages;
+    await doc.loadingTask.destroy();
+    return n;
+  } catch {
+    throw new Error(`« ${file.name} » ne s’ouvre pas : ce PDF est protégé par un mot de passe ou abîmé.`);
+  }
+}
+
+async function pdfText(buf: ArrayBuffer): Promise<string> {
+  const doc = await ouvrirPdf(buf);
   const pages: string[] = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
@@ -94,7 +110,8 @@ export function joinLines(lines: string[]): string {
   return out;
 }
 
-export async function importFile(file: File, onStatus: (s: string) => void): Promise<Imported> {
+/** pages : nombre de pages d'un PDF (pagesPdf). */
+export async function importFile(file: File, onStatus: (s: string) => void, pages?: number): Promise<Imported> {
   const name = file.name;
   const ext = name.toLowerCase().split('.').pop() ?? '';
   if (ext === 'txt' || ext === 'md' || file.type === 'text/plain') {
@@ -111,7 +128,7 @@ export async function importFile(file: File, onStatus: (s: string) => void): Pro
     const text = await pdfText(await file.arrayBuffer()).catch(() => '');
     if (text.replace(/\s/g, '').length > 50) return { name, text, via: 'pdf' };
     onStatus('PDF scanné : reconnaissance du texte (OCR)…');
-    return { name, text: (await ocr(await readDataUrl(file))).text, via: 'ocr' };
+    return { name, text: (await ocr(await readDataUrl(file), pages)).text, via: 'ocr' };
   }
   if (file.type.startsWith('image/')) {
     onStatus('Préparation de la photo…');

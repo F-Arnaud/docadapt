@@ -52,13 +52,13 @@ async function call(path: string, payload: unknown, timeoutMs = 0): Promise<any>
   return out;
 }
 
-/** OCR d'un PDF scanné, d'une image ou d'un document bureautique, renvoyé en texte brut. */
-export async function ocr(dataUrl: string): Promise<string> {
+/** OCR d'un PDF scanné, d'une image ou d'un document bureautique, renvoyé en texte brut ; les pages après maxPages ne sont pas lues. */
+export async function ocr(dataUrl: string, maxPages: number): Promise<string> {
   const isImage = dataUrl.startsWith('data:image/');
   const document = isImage
     ? { type: 'image_url', image_url: dataUrl }
     : { type: 'document_url', document_url: dataUrl };
-  const out = await call('/ocr', { model: 'mistral-ocr-latest', document });
+  const out = await call('/ocr', { model: 'mistral-ocr-latest', document, pages: `0-${maxPages - 1}` });
   const pages: { markdown?: string }[] = out.pages ?? [];
   return pages.map((p) => p.markdown ?? '').join('\n\n');
 }

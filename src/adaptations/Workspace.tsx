@@ -3,7 +3,7 @@ import type { QcmResult, TrousResult } from '../../shared/types';
 import { DEFAULT_GRAMMAR, GrammarPanel, type GrammarSettings } from '../components/GrammarPanel';
 import { Aide } from '../components/Aide';
 import { LayoutPanel } from '../components/LayoutPanel';
-import { analyze, annotateSheet, type GrammarView, type Labels } from '../lib/grammar';
+import { analysePayee, analyze, annotateSheet, mesurer, type GrammarView, type Labels } from '../lib/grammar';
 import { SheetView } from '../components/SheetView';
 import { PrixCreation } from '../components/PrixCreation';
 import { adapt } from '../lib/api';
@@ -115,6 +115,7 @@ export function Workspace({ doc, layout, onLayout }: Props) {
   const [gError, setGError] = useState('');
   const [gTruncated, setGTruncated] = useState(false);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const mesure = useMemo(() => mesurer(doc.text), [doc.text]);
   const runAnalysis = () => {
     setGStatus('busy');
     setGError('');
@@ -132,8 +133,9 @@ export function Workspace({ doc, layout, onLayout }: Props) {
         setGStatus('error');
       });
   };
+  // Une analyse déjà payée s'affiche toute seule ; une nouvelle attend le bouton, qui annonce son prix.
   useEffect(() => {
-    if (gram.enabled && gStatus === 'idle') runAnalysis();
+    if (gram.enabled && gStatus === 'idle' && analysePayee(doc.text)) runAnalysis();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gram.enabled]);
 
@@ -252,7 +254,9 @@ export function Workspace({ doc, layout, onLayout }: Props) {
           progress={gProgress}
           error={gError}
           truncated={gTruncated}
-          onRetry={runAnalysis}
+          payee={analysePayee(doc.text)}
+          mesure={mesure}
+          onAnalyse={runAnalysis}
           noText={useQuestions && !qcmOpt.includeText}
         />
 

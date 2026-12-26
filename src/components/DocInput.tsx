@@ -4,7 +4,8 @@ import { Cadrage } from './Cadrage';
 import { FenetreQR } from './FenetreQR';
 import { ConseilsPhoto } from './PageTelephone';
 import { enCredits, ocr, usePrix, validerDocument } from '../lib/api';
-import { cleanText, importFile } from '../lib/importFile';
+import { PAGES_PAR_TRANCHE, tranches } from '../../shared/pages';
+import { cleanText, importFile, pagesPdf } from '../lib/importFile';
 import { chargerImage } from '../lib/photo';
 import { surOrdinateur } from '../lib/relais';
 
@@ -26,8 +27,12 @@ interface Ajout {
   nom: string;
   image?: string;
   fichier?: File;
+  /** PDF seulement. */
+  pages?: number;
 }
 
+/** Anciens formats lus par l'IA sans que leurs pages puissent être comptées avant : seules les premières (une tranche) sont lues. */
+const SANS_PAGES = /\.(doc|odt|rtf)$/i;
 const EXTENSIONS = /\.(txt|md|docx?|pdf|odt|rtf)$/i;
 
 /** Titre proposé : la première ligne si elle ressemble à un titre, sinon le nom du fichier. */
@@ -54,7 +59,7 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
   const [lecture, setLecture] = useState(false);
   const prixLu = usePrix();
   const prix = prixLu?.illimite ? null : prixLu; // accès formation : aucun prix à annoncer
-  const cout = prix ? prix.prix * documents.length : 0;
+  const cout = prix ? prix.prix * documents.reduce((n, d) => n + tranches(d.pages), 0) : 0;
   const manque = prix?.reste != null && cout > prix.reste;
   useEffect(() => onAttente(documents.length > 0), [documents.length > 0]);
 
@@ -76,9 +81,9 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
 
   async function lire(d: Ajout): Promise<string> {
     if (d.image) return cleanText((await ocr(d.image)).text).normalize('NFC');
-    const r = await importFile(d.fichier!, setStatus);
+    const r = await importFile(d.fichier!, setStatus, d.pages);
     const text = (r.via === 'ocr' ? cleanText(r.text) : r.text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim()).normalize('NFC');
-    if (text.trim() && r.via !== 'ocr') await validerDocument();
+    if (text.trim() && r.via !== 'ocr') await validerDocument(d.pages);
     return text;
   }
 
@@ -114,11 +119,19 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
     else camRef.current?.click();
   };
 
-  function handle(file: File | undefined) {
+  async function handle(file: File | undefined) {
     if (!file || lecture) return;
     if (file.type.startsWith('image/')) return void ouvrirPhoto(file);
     if (!EXTENSIONS.test(file.name) && file.type !== 'text/plain') return setError('Format non pris en charge. Utilisez un fichier .txt, .docx, .pdf ou une photo.');
-    ajouter({ nom: file.name, fichier: file });
+    if (!/\.pdf$/i.test(file.name)) return ajouter({ nom: file.name, fichier: file });
+    setError('');
+    setStatus('Ouverture du PDF…');
+    try {
+      ajouter({ nom: file.name, fichier: file, pages: await pagesPdf(file) });
+    } catch (e) {
+      setStatus('');
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   return (
@@ -175,6 +188,11 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
           </button>
         </div>
         <p className="hint">Word (.docx, .doc), PDF, texte (.txt) ou photo d'une page.</p>
+        {prix && (
+          <p className="hint">
+            Prix : {enCredits(prix, prix.prix)} par photo ou fichier. Pour un PDF, {enCredits(prix, prix.prix)} par tranche de {PAGES_PAR_TRANCHE} pages.
+          </p>
+        )}
         <input
           ref={fileRef}
           type="file"
@@ -204,7 +222,18 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
             {documents.map((d) => (
               <li key={d.id}>
                 {d.image ? <img src={d.image} alt="" /> : <span className="icone" aria-hidden="true">📄</span>}
-                <span className="nom">{d.nom}</span>
+                <span className="nom">
+                  {d.nom}
+                  <small>
+                    {[
+                      d.pages && `${d.pages} page${d.pages > 1 ? 's' : ''}`,
+                      SANS_PAGES.test(d.nom) && `${PAGES_PAR_TRANCHE} premières pages seulement (tout lire : enregistrez-le en PDF)`,
+                      prix && enCredits(prix, prix.prix * tranches(d.pages)),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                </span>
                 <button type="button" disabled={lecture} aria-label={`Retirer ${d.nom}`} onClick={() => setDocuments((l) => l.filter((x) => x.id !== d.id))}>
                   Retirer
                 </button>
@@ -213,11 +242,11 @@ export function DocInput({ doc, onChange, onAttente }: Props) {
           </ul>
           <p className="hint">
             Ajoutez d’autres documents si besoin, puis validez pour lire leur texte.
-            {prix && ` ${enCredits(prix, prix.prix)} par document, quel que soit le nombre de pages. La première création (texte à trous ou questions) est comprise.`}
+            {prix && ` La première création (texte à trous ou questions) est comprise.`}
           </p>
           {prix && manque && (
             <p className="error" role="alert">
-              Il vous reste {enCredits(prix, prix.reste!)}. Retirez des documents pour continuer.
+              Il vous reste {enCredits(prix, prix.reste!)}. Retirez un document, ou importez un PDF avec moins de pages.
             </p>
           )}
           <button type="button" className="primary big" disabled={lecture || manque} onClick={valider}>
