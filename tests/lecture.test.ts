@@ -24,7 +24,7 @@ function base() {
   return { sql, prepare, batch };
 }
 
-async function preparer(parMois: number, prix = 1) {
+async function preparer(inscription: number, prix = 1) {
   const valeurs = new Map([['reglage:secret', 's'], ['reglage:acces', 'inscrits'], [`utilisateur:${COMPTE}`, '{}']]);
   const TESTEURS = {
     get: async (c: string, o?: { type?: string }) => (o?.type === 'json' ? JSON.parse(valeurs.get(c) ?? 'null') : valeurs.get(c) ?? null),
@@ -38,7 +38,7 @@ async function preparer(parMois: number, prix = 1) {
   await appeler('/api/prix');
   const regler = BUDGET.sql.prepare('INSERT INTO credits_reglages VALUES (?, ?)');
   regler.run('mode', '"bloquer"');
-  regler.run('par_mois', String(parMois));
+  regler.run('inscription', String(inscription));
   regler.run('prix', JSON.stringify({ texteduc: prix }));
   let appelsIA = 0;
   let envoye: { pages?: string } = {};
