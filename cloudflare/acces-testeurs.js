@@ -165,12 +165,14 @@ export async function payeurReconnu(request, kv) {
   return p ? { compte: p.compte, poste: p.id, arret: p.arret } : { compte: "", poste: "", arret: false };
 }
 
-// Un poste entre là où son compte entrerait.
-async function posteAdmis(request, kv, inscrits) {
-  const p = await posteReconnu(request, kv);
-  if (!p || inscrits) return !!p;
-  const testeur = await kv.get("testeur:" + p.compte, { type: "json", cacheTtl: CACHE_S });
-  return (!!testeur && testeur.statut === "confirme") || compteEnFormation(kv, p.compte);
+// Un établissement a payé pour les quatre outils du logiciel PC : ses postes et son directeur entrent aussi dans une application
+// encore réservée aux testeurs (ExoEduc). FluxEduc a sa propre règle et reste fermé. Un poste dont l'abonnement est terminé entre
+// encore : c'est la création qui lui est refusée, avec l'explication (credits.js).
+async function etablissementAdmis(request, kv) {
+  if (await posteReconnu(request, kv)) return true;
+  const email = await compteReconnu(request, kv);
+  const fiche = email && (await kv.get("utilisateur:" + email, { type: "json", cacheTtl: CACHE_S }));
+  return !!fiche && !!fiche.etablissement && etatAbonnement(fiche.etablissement) !== "arret";
 }
 
 // À appeler en tête du fetch() d'un Worker d'application. Renvoie null si l'accès est permis,
@@ -182,7 +184,7 @@ export async function verifierAcces(request, env) {
   const inscrits = mode === "inscrits";
   if ((await adminConnecte(request, kv)) || (await (inscrits ? compteReconnu : testeurReconnu)(request, kv))) return null;
   if (!inscrits && (await participantReconnu(request, kv))) return null;
-  if (await posteAdmis(request, kv, inscrits)) return null;
+  if (await etablissementAdmis(request, kv)) return null;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) {
     return new Response(JSON.stringify(inscrits
