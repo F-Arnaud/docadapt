@@ -16,7 +16,7 @@
 // Une génération se déroule en deux temps :
 //   1. ouvrirGeneration() réserve les crédits en UNE transaction : deux clics simultanés ne dépassent jamais le solde ;
 //   2. fin(true) valide, fin(false) rend les crédits. Sans nouvelle après 30 minutes (page fermée, panne), ils sont rendus.
-// En mode « compter » (défaut), rien n'est jamais refusé. Une panne du compteur ne bloque personne non plus.
+// En mode « compter » (défaut), rien n'est jamais refusé, sauf aux postes d'un compte établissement (logiciel PC). Une panne du compteur ne bloque personne non plus.
 //
 // Base D1 « numeduc-budget » (lien BUDGET) :
 //   credits_reglages    réglages de la page d'administration
@@ -268,13 +268,15 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     const payeur = await payeurReconnu(request, kv);
     const compte = payeur.compte || (admin ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return SANS_COMPTE;
+    if (payeur.arret) return { ...SANS_COMPTE, refus: "La location du logiciel NumEduc est terminée pour votre établissement. Vos fiches et vos crédits sont gardés : prévenez votre directeur." };
     await preparerCredits(db);
     await rendreAbandons(db, compte);
     const reglages = await lireReglagesCredits(db);
     const id = crypto.randomUUID();
     const comprise = avecDocuments && (await prendreDocuments(db, id, compte, appli));
     const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : (reglages.prix[option || appli] ?? 1) * quantite;
-    const bloquer = !aide && reglages.mode === "bloquer" && !admin;
+    // Un établissement paie ses crédits : à zéro, ses postes sont toujours refusés, même en mode « compter ».
+    const bloquer = !aide && ((reglages.mode === "bloquer" && !admin) || !!payeur.poste);
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
     if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "", poste: payeur.poste }))) {
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
