@@ -165,8 +165,8 @@ export async function payeurReconnu(request, kv) {
   return p ? { compte: p.compte, poste: p.id, arret: p.arret } : { compte: "", poste: "", arret: false };
 }
 
-// Un établissement a payé pour les quatre outils du logiciel PC : ses postes et son directeur entrent aussi dans une application
-// encore réservée aux testeurs (ExoEduc). FluxEduc a sa propre règle et reste fermé. Un poste dont l'abonnement est terminé entre
+// Un établissement a payé pour toutes les applications : ses postes et son directeur entrent aussi dans celles qui sont encore
+// réservées aux testeurs (ExoEduc, FluxEduc). Un poste dont l'abonnement est terminé entre
 // encore : c'est la création qui lui est refusée, avec l'explication (credits.js).
 async function etablissementAdmis(request, kv) {
   if (await posteReconnu(request, kv)) return true;
