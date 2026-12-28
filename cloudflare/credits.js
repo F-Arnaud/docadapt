@@ -7,7 +7,7 @@
 // Trois réserves, dépensées dans cet ordre et jamais mélangées :
 //   - les crédits de l'inscription : gratuits, donnés une fois, sans date limite ;
 //   - les crédits offerts  : gratuits, ajoutés ou retirés par l'administrateur, sans date limite ;
-//   - les crédits achetés  : pour un futur paiement (rien ne les alimente aujourd'hui).
+//   - les crédits achetés  : crédits d'un établissement, compris dans son année ou rechargés (src/offres.js).
 //
 // TextEduc : la personne valide ses documents (photo, PDF, Word…), chacun prend le prix, multiplié par
 // le nombre de tranches de 5 pages entamées pour un PDF ; la première création qui suit est comprise. Sans document, la création prend le prix (Arnaud, 23/12/2026).
@@ -16,14 +16,14 @@
 // Une génération se déroule en deux temps :
 //   1. ouvrirGeneration() réserve les crédits en UNE transaction : deux clics simultanés ne dépassent jamais le solde ;
 //   2. fin(true) valide, fin(false) rend les crédits. Sans nouvelle après 30 minutes (page fermée, panne), ils sont rendus.
-// En mode « compter » (défaut), rien n'est jamais refusé. Une panne du compteur ne bloque personne non plus.
+// En mode « compter » (défaut), rien n'est jamais refusé, sauf aux postes d'un compte établissement (logiciel PC). Une panne du compteur ne bloque personne non plus.
 //
 // Base D1 « numeduc-budget » (lien BUDGET) :
 //   credits_reglages    réglages de la page d'administration
 //   credits_comptes     solde courant, une ligne par adresse (et « admin » : session administrateur sans compte)
 //                       gratuits : reçus à l'inscription ; pris_mois : ce qui en est dépensé, tous mois confondus (nom d'origine)
 //   credits_mouvements  historique (générations, ajouts, retraits) ; ni contenu, ni adresse IP
-import { adminConnecte, compteEnFormation, compteReconnu } from "./acces-testeurs.js";
+import { adminConnecte, compteEnFormation, payeurReconnu } from "./acces-testeurs.js";
 
 /** Ligne des générations faites avec la session administrateur, sans compte connecté. Jamais une adresse. */
 export const COMPTE_ADMIN = "admin";
@@ -102,7 +102,7 @@ export function reporter(db, id, compte) {
   ).bind(id, compte, new Date().toISOString());
 }
 
-async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "" }) {
+export async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "" }) {
   const r = await db.batch([
     ouvrirCompte(db, compte, gratuits),
     db.prepare(
@@ -126,8 +126,20 @@ const prendreDocuments = async (db, id, compte, appli) =>
   (await db.prepare(`UPDATE credits_mouvements SET note = ?4 WHERE ${EN_ATTENTE}`).bind(compte, appli, depuis(), id).run()).meta.changes > 0;
 const libererDocuments = (db, id) => db.prepare("UPDATE credits_mouvements SET note = '' WHERE type = 'document' AND note = ?").bind(id);
 
+/** Ajoute des crédits achetés, une seule fois par id. */
+export async function ajouterAchat(db, { id, compte, credits, gratuits, note }) {
+  await preparerCredits(db);
+  if (await db.prepare("SELECT 1 FROM credits_mouvements WHERE id = ?").bind(id).first()) return;
+  await db.batch([
+    ouvrirCompte(db, compte, gratuits),
+    db.prepare("INSERT INTO credits_mouvements (id, compte, ts, mois, type, statut, d_achetes, note) VALUES (?, ?, ?, ?, 'achat', 'fait', ?, ?)")
+      .bind(id, compte, new Date().toISOString(), moisParis(), credits, note),
+    reporter(db, id, compte),
+  ]);
+}
+
 /** Rend les crédits d'une réservation, une seule fois. */
-async function rendre(db, id, conso = "{}") {
+export async function rendre(db, id, conso = "{}") {
   await db.batch([
     db.prepare(
       `UPDATE credits_comptes SET
@@ -222,7 +234,7 @@ export async function prixAppli(request, env, appli) {
   if (!db || !kv) return null;
   try {
     const admin = await adminConnecte(request, kv);
-    const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
+    const compte = (await payeurReconnu(request, kv)).compte || (admin ? COMPTE_ADMIN : "");
     if (!compte) return null;
     await preparerCredits(db);
     await rendreAbandons(db, compte);
@@ -260,20 +272,24 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
   if (!db || !kv) return SANS_COMPTE;
   try {
     const admin = await adminConnecte(request, kv);
-    const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
+    const payeur = await payeurReconnu(request, kv);
+    const compte = payeur.compte || (admin ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return SANS_COMPTE;
+    if (payeur.arret) return { ...SANS_COMPTE, refus: "L’abonnement de votre établissement est terminé. Vos fiches et vos crédits sont gardés : prévenez votre directeur." };
     await preparerCredits(db);
     await rendreAbandons(db, compte);
     const reglages = await lireReglagesCredits(db);
     const id = crypto.randomUUID();
     const comprise = avecDocuments && (await prendreDocuments(db, id, compte, appli));
     const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : (reglages.prix[option || appli] ?? 1) * quantite;
-    const bloquer = !aide && reglages.mode === "bloquer" && !admin;
+    // Un établissement paie ses crédits : à zéro, ses postes sont toujours refusés, même en mode « compter ».
+    const bloquer = !aide && ((reglages.mode === "bloquer" && !admin) || !!payeur.poste);
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
     if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "" }))) {
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
       const ligne = await db.prepare("SELECT gratuits, pris_mois, offerts, achetes FROM credits_comptes WHERE compte = ?").bind(compte).first();
+      if (payeur.poste) return { ...SANS_COMPTE, refus: `Votre établissement n’a plus assez de ${reglages.nom[1]}. Prévenez votre directeur : il peut recharger quand il le souhaite.` };
       if (solde(ligne, reglages).reste <= 0) return { ...SANS_COMPTE, refus: `Vous n’avez plus de ${reglages.nom[1]}. Votre solde : https://numeduc.fr/mon-compte` };
       return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : option ? "cette option" : "cette génération"} en demande ${prix} ${nom}. Votre solde : https://numeduc.fr/mon-compte` };
     }
@@ -317,7 +333,7 @@ export async function optionPayee(request, env, id, unites = 0) {
   const db = env.BUDGET, kv = env.TESTEURS;
   if (!db || !kv) return libre;
   try {
-    const compte = (await compteReconnu(request, kv)) || ((await adminConnecte(request, kv)) ? COMPTE_ADMIN : "");
+    const compte = (await payeurReconnu(request, kv)).compte || ((await adminConnecte(request, kv)) ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return libre;
     await preparerCredits(db);
     // La note du mouvement garde la quantité qui reste à servir.

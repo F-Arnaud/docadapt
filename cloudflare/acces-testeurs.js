@@ -115,6 +115,66 @@ export async function participantReconnu(request, kv) {
   return !!kv && compteEnFormation(kv, await emailDuCookie(request, kv));
 }
 
+// ---------------------------------------------------------------- Postes d'un compte établissement
+// Une école, une institution ou une entreprise a UN compte ; chaque enseignant y relie ses ordinateurs avec son code
+// (src/postes.js du dépôt numeduc). Le poste dépense les crédits du compte, et rien d'autre : compteReconnu l'ignore, donc tout ce qui gère
+// le compte (suppression, achats, codes, liaison d'une application) lui est fermé sans qu'il faille y penser.
+//   utilisateur:<email>.etablissement   { depuis, jusqu, personnes, nom, adresses }, posé dans /admin/utilisateurs ; retiré, tous les postes
+//                                       s'arrêtent. jusqu : dernier jour payé de l'abonnement (AAAA-MM-JJ), "" = sans fin
+//   poste:<email>:<id>                  { id, nom… } : une personne ; effacé, ses ordinateurs s'arrêtent (à une minute près)
+// Cookie : même nom que celui d'un compte, valeur p1.<email en base64url>.<id>.<expiration>.<signature>
+export const clePoste = (email, id) => `poste:${email}:${id}`;
+
+export async function fabriquerCookiePoste(kv, email, id, dureeJours = 365) {
+  const exp = Math.floor(Date.now() / 1000) + dureeJours * 86400;
+  const corps = "p1." + b64urlTexte(email) + "." + id + "." + exp;
+  const valeur = corps + "." + (await signer(kv, "poste|" + corps));
+  return `${COOKIE_TESTEUR}=${valeur}; Domain=numeduc.fr; Path=/; Max-Age=${dureeJours * 86400}; Secure; HttpOnly; SameSite=Lax`;
+}
+
+// Abonnement d'un an au logiciel PC : après le dernier jour payé, l'établissement a encore 15 jours pour le renouveler. Ensuite ses postes
+// ne créent plus rien ; ses crédits et ses codes sont gardés, et tout repart dès que la date est repoussée.
+export const DELAI_ABONNEMENT_JOURS = 15;
+const jourDeParis = (ms) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(ms));
+/** "" (à jour ou sans fin), "retard" (dans les 15 jours) ou "arret". */
+export function etatAbonnement(etablissement) {
+  const jusqu = etablissement && etablissement.jusqu;
+  if (!jusqu || jusqu >= jourDeParis(Date.now())) return "";
+  return jusqu >= jourDeParis(Date.now() - DELAI_ABONNEMENT_JOURS * 86400000) ? "retard" : "arret";
+}
+
+/** { compte, id, nom, etablissement, arret } si la requête vient d'un poste toujours relié à un compte établissement, sinon null. */
+export async function posteReconnu(request, kv) {
+  if (!kv) return null;
+  const m = /^(p1\.([A-Za-z0-9_-]+)\.([0-9a-f]{16})\.(\d{9,12}))\.([A-Za-z0-9_-]{40,60})$/.exec(lireCookie(request));
+  if (!m || Number(m[4]) * 1000 < Date.now()) return null;
+  if (!egal(await signer(kv, "poste|" + m[1]), m[5])) return null;
+  const compte = texteDepuisB64url(m[2]);
+  const [fiche, poste] = await Promise.all([
+    kv.get("utilisateur:" + compte, { type: "json", cacheTtl: CACHE_S }),
+    kv.get(clePoste(compte, m[3]), { type: "json", cacheTtl: CACHE_S }),
+  ]);
+  return fiche && fiche.etablissement && poste ? { compte, id: m[3], nom: poste.nom, etablissement: fiche.etablissement.nom || "", arret: etatAbonnement(fiche.etablissement) === "arret" } : null;
+}
+
+/** Qui paie la génération : { compte, poste, arret } ; poste vaut "" pour une personne connectée à son compte. */
+export async function payeurReconnu(request, kv) {
+  const compte = await compteReconnu(request, kv);
+  if (compte) return { compte, poste: "", arret: false };
+  const p = await posteReconnu(request, kv);
+  return p ? { compte: p.compte, poste: p.id, arret: p.arret } : { compte: "", poste: "", arret: false };
+}
+
+// Un établissement a payé pour les quatre outils du logiciel PC : ses postes et son directeur entrent aussi dans ExoEduc, encore
+// réservé aux testeurs. FluxEduc a sa propre règle (fluxeduc/acces.js). Un poste dont l'abonnement est terminé entre
+// encore : c'est la création qui lui est refusée, avec l'explication (credits.js).
+async function etablissementAdmis(request, kv) {
+  if (await posteReconnu(request, kv)) return true;
+  const email = await compteReconnu(request, kv);
+  const fiche = email && (await kv.get("utilisateur:" + email, { type: "json", cacheTtl: CACHE_S }));
+  return !!fiche && !!fiche.etablissement && etatAbonnement(fiche.etablissement) !== "arret";
+}
+
 // À appeler en tête du fetch() d'un Worker d'application. Renvoie null si l'accès est permis,
 // sinon la réponse à renvoyer (page -> renvoi vers numeduc.fr/testeur ou /inscription ; API -> 401).
 export async function verifierAcces(request, env) {
@@ -124,6 +184,7 @@ export async function verifierAcces(request, env) {
   const inscrits = mode === "inscrits";
   if ((await adminConnecte(request, kv)) || (await (inscrits ? compteReconnu : testeurReconnu)(request, kv))) return null;
   if (!inscrits && (await participantReconnu(request, kv))) return null;
+  if (await etablissementAdmis(request, kv)) return null;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) {
     return new Response(JSON.stringify(inscrits
