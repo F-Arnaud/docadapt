@@ -143,7 +143,7 @@ export function etatAbonnement(etablissement) {
   return jusqu >= jourDeParis(Date.now() - DELAI_ABONNEMENT_JOURS * 86400000) ? "retard" : "arret";
 }
 
-/** { compte, id, nom, etablissement, arret } si la requête vient d'un poste toujours relié à un compte établissement, sinon null. */
+/** { compte, id, nom, testeur, etablissement, arret } si la requête vient d'un poste toujours relié à un compte établissement, sinon null. */
 export async function posteReconnu(request, kv) {
   if (!kv) return null;
   const m = /^(p1\.([A-Za-z0-9_-]+)\.([0-9a-f]{16})\.(\d{9,12}))\.([A-Za-z0-9_-]{40,60})$/.exec(lireCookie(request));
@@ -154,7 +154,7 @@ export async function posteReconnu(request, kv) {
     kv.get("utilisateur:" + compte, { type: "json", cacheTtl: CACHE_S }),
     kv.get(clePoste(compte, m[3]), { type: "json", cacheTtl: CACHE_S }),
   ]);
-  return fiche && fiche.etablissement && poste ? { compte, id: m[3], nom: poste.nom, etablissement: fiche.etablissement.nom || "", arret: etatAbonnement(fiche.etablissement) === "arret" } : null;
+  return fiche && fiche.etablissement && poste ? { compte, id: m[3], nom: poste.nom, testeur: !!poste.testeur, etablissement: fiche.etablissement.nom || "", arret: etatAbonnement(fiche.etablissement) === "arret" } : null;
 }
 
 /** Qui paie la génération : { compte, poste, arret } ; poste vaut "" pour une personne connectée à son compte. */
@@ -165,8 +165,8 @@ export async function payeurReconnu(request, kv) {
   return p ? { compte: p.compte, poste: p.id, arret: p.arret } : { compte: "", poste: "", arret: false };
 }
 
-// Un établissement a payé pour toutes les applications : ses postes et son directeur entrent aussi dans celles qui sont encore
-// réservées aux testeurs (ExoEduc, FluxEduc). Un poste dont l'abonnement est terminé entre
+// Un établissement a payé pour les quatre outils du logiciel PC : ses postes et son directeur entrent aussi dans ExoEduc, encore
+// réservé aux testeurs. FluxEduc a sa propre règle : chaque personne doit y être testeur. Un poste dont l'abonnement est terminé entre
 // encore : c'est la création qui lui est refusée, avec l'explication (credits.js).
 async function etablissementAdmis(request, kv) {
   if (await posteReconnu(request, kv)) return true;
