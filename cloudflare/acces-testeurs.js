@@ -119,7 +119,7 @@ export async function participantReconnu(request, kv) {
 // Une école, une institution ou une entreprise a UN compte ; chaque enseignant y relie ses ordinateurs avec son code
 // (src/postes.js du dépôt numeduc). Le poste dépense les crédits du compte, et rien d'autre : compteReconnu l'ignore, donc tout ce qui gère
 // le compte (suppression, achats, codes, liaison d'une application) lui est fermé sans qu'il faille y penser.
-//   utilisateur:<email>.etablissement   { depuis, jusqu, personnes, nom }, posé dans /admin/utilisateurs ; retiré, tous les postes
+//   utilisateur:<email>.etablissement   { depuis, jusqu, personnes, nom, adresses }, posé dans /admin/utilisateurs ; retiré, tous les postes
 //                                       s'arrêtent. jusqu : dernier jour payé de l'abonnement (AAAA-MM-JJ), "" = sans fin
 //   poste:<email>:<id>                  { id, nom… } : une personne ; effacé, ses ordinateurs s'arrêtent (à une minute près)
 // Cookie : même nom que celui d'un compte, valeur p1.<email en base64url>.<id>.<expiration>.<signature>

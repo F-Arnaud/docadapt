@@ -23,7 +23,6 @@
 //   credits_comptes     solde courant, une ligne par adresse (et « admin » : session administrateur sans compte)
 //                       gratuits : reçus à l'inscription ; pris_mois : ce qui en est dépensé, tous mois confondus (nom d'origine)
 //   credits_mouvements  historique (générations, ajouts, retraits) ; ni contenu, ni adresse IP
-//   credits_postes      pour un compte établissement, la personne à l'origine d'un mouvement (son identifiant, jamais son nom)
 import { adminConnecte, compteEnFormation, payeurReconnu } from "./acces-testeurs.js";
 
 /** Ligne des générations faites avec la session administrateur, sans compte connecté. Jamais une adresse. */
@@ -57,8 +56,6 @@ const SCHEMA = [
     hors_credit INTEGER NOT NULL DEFAULT 0, conso TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT '')`,
   "CREATE INDEX IF NOT EXISTS credits_mouvements_compte ON credits_mouvements (compte, ts)",
   "CREATE INDEX IF NOT EXISTS credits_mouvements_ts ON credits_mouvements (ts)",
-  "CREATE TABLE IF NOT EXISTS credits_postes (id TEXT PRIMARY KEY, compte TEXT NOT NULL, poste TEXT NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS credits_postes_compte ON credits_postes (compte)",
 ];
 const pretes = new WeakSet();
 
@@ -105,7 +102,7 @@ export function reporter(db, id, compte) {
   ).bind(id, compte, new Date().toISOString());
 }
 
-export async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "", poste = "" }) {
+export async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "" }) {
   const r = await db.batch([
     ouvrirCompte(db, compte, gratuits),
     db.prepare(
@@ -117,7 +114,6 @@ export async function reserver(db, { id, compte, mois, appli, cle, prix, gratuit
          AND (?10 = 0 OR (SELECT COUNT(*) FROM credits_mouvements WHERE compte = ?2 AND type = ?5 AND cle = ?7 AND ts > ?11) < ?10)`,
     ).bind(id, compte, new Date().toISOString(), mois, type, appli, cle, prix, bloquer ? 1 : 0, plafond, new Date(Date.now() - 24 * 3600 * 1000).toISOString(), note),
     reporter(db, id, compte),
-    ...(poste ? [db.prepare("INSERT INTO credits_postes (id, compte, poste) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM credits_mouvements WHERE id = ?1)").bind(id, compte, poste)] : []),
   ]);
   return r[1].meta.changes > 0;
 }
@@ -196,7 +192,6 @@ export async function effacerCredits(env, compte) {
   if (!env.BUDGET || !compte) return;
   await preparerCredits(env.BUDGET);
   await env.BUDGET.batch([
-    env.BUDGET.prepare("DELETE FROM credits_postes WHERE compte = ?").bind(compte),
     env.BUDGET.prepare("DELETE FROM credits_mouvements WHERE compte = ?").bind(compte),
     env.BUDGET.prepare("DELETE FROM credits_comptes WHERE compte = ?").bind(compte),
   ]);
@@ -290,7 +285,7 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     // Un établissement paie ses crédits : à zéro, ses postes sont toujours refusés, même en mode « compter ».
     const bloquer = !aide && ((reglages.mode === "bloquer" && !admin) || !!payeur.poste);
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
-    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "", poste: payeur.poste }))) {
+    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "" }))) {
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
       const ligne = await db.prepare("SELECT gratuits, pris_mois, offerts, achetes FROM credits_comptes WHERE compte = ?").bind(compte).first();
