@@ -23,7 +23,8 @@
 //   credits_comptes     solde courant, une ligne par adresse (et « admin » : session administrateur sans compte)
 //                       gratuits : reçus à l'inscription ; pris_mois : ce qui en est dépensé, tous mois confondus (nom d'origine)
 //   credits_mouvements  historique (générations, ajouts, retraits) ; ni contenu, ni adresse IP
-import { adminConnecte, compteEnFormation, compteReconnu } from "./acces-testeurs.js";
+//   credits_postes      pour un compte établissement, la personne à l'origine d'un mouvement (son identifiant, jamais son nom)
+import { adminConnecte, compteEnFormation, payeurReconnu } from "./acces-testeurs.js";
 
 /** Ligne des générations faites avec la session administrateur, sans compte connecté. Jamais une adresse. */
 export const COMPTE_ADMIN = "admin";
@@ -56,6 +57,8 @@ const SCHEMA = [
     hors_credit INTEGER NOT NULL DEFAULT 0, conso TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT '')`,
   "CREATE INDEX IF NOT EXISTS credits_mouvements_compte ON credits_mouvements (compte, ts)",
   "CREATE INDEX IF NOT EXISTS credits_mouvements_ts ON credits_mouvements (ts)",
+  "CREATE TABLE IF NOT EXISTS credits_postes (id TEXT PRIMARY KEY, compte TEXT NOT NULL, poste TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS credits_postes_compte ON credits_postes (compte)",
 ];
 const pretes = new WeakSet();
 
@@ -102,7 +105,7 @@ export function reporter(db, id, compte) {
   ).bind(id, compte, new Date().toISOString());
 }
 
-async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "" }) {
+export async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloquer, type, plafond = 0, note = "", poste = "" }) {
   const r = await db.batch([
     ouvrirCompte(db, compte, gratuits),
     db.prepare(
@@ -114,6 +117,7 @@ async function reserver(db, { id, compte, mois, appli, cle, prix, gratuits, bloq
          AND (?10 = 0 OR (SELECT COUNT(*) FROM credits_mouvements WHERE compte = ?2 AND type = ?5 AND cle = ?7 AND ts > ?11) < ?10)`,
     ).bind(id, compte, new Date().toISOString(), mois, type, appli, cle, prix, bloquer ? 1 : 0, plafond, new Date(Date.now() - 24 * 3600 * 1000).toISOString(), note),
     reporter(db, id, compte),
+    ...(poste ? [db.prepare("INSERT INTO credits_postes (id, compte, poste) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM credits_mouvements WHERE id = ?1)").bind(id, compte, poste)] : []),
   ]);
   return r[1].meta.changes > 0;
 }
@@ -127,7 +131,7 @@ const prendreDocuments = async (db, id, compte, appli) =>
 const libererDocuments = (db, id) => db.prepare("UPDATE credits_mouvements SET note = '' WHERE type = 'document' AND note = ?").bind(id);
 
 /** Rend les crédits d'une réservation, une seule fois. */
-async function rendre(db, id, conso = "{}") {
+export async function rendre(db, id, conso = "{}") {
   await db.batch([
     db.prepare(
       `UPDATE credits_comptes SET
@@ -180,6 +184,7 @@ export async function effacerCredits(env, compte) {
   if (!env.BUDGET || !compte) return;
   await preparerCredits(env.BUDGET);
   await env.BUDGET.batch([
+    env.BUDGET.prepare("DELETE FROM credits_postes WHERE compte = ?").bind(compte),
     env.BUDGET.prepare("DELETE FROM credits_mouvements WHERE compte = ?").bind(compte),
     env.BUDGET.prepare("DELETE FROM credits_comptes WHERE compte = ?").bind(compte),
   ]);
@@ -222,7 +227,7 @@ export async function prixAppli(request, env, appli) {
   if (!db || !kv) return null;
   try {
     const admin = await adminConnecte(request, kv);
-    const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
+    const compte = (await payeurReconnu(request, kv)).compte || (admin ? COMPTE_ADMIN : "");
     if (!compte) return null;
     await preparerCredits(db);
     await rendreAbandons(db, compte);
@@ -260,7 +265,8 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
   if (!db || !kv) return SANS_COMPTE;
   try {
     const admin = await adminConnecte(request, kv);
-    const compte = (await compteReconnu(request, kv)) || (admin ? COMPTE_ADMIN : "");
+    const payeur = await payeurReconnu(request, kv);
+    const compte = payeur.compte || (admin ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return SANS_COMPTE;
     await preparerCredits(db);
     await rendreAbandons(db, compte);
@@ -270,7 +276,7 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     const prix = aide || comprise || (await compteEnFormation(kv, compte)) ? 0 : (reglages.prix[option || appli] ?? 1) * quantite;
     const bloquer = !aide && reglages.mode === "bloquer" && !admin;
     const cle = String(env.COMPTEUR_CLE || "").slice(0, 80);
-    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "" }))) {
+    if (!(await reserver(db, { id, compte, mois: moisParis(), appli, cle, prix, gratuits: reglages.inscription, bloquer, type: aide ? "aide" : document ? "document" : option ? "option" : "generation", plafond: aide && !admin ? aidesMax : 0, note: option ? String(contenance) : "", poste: payeur.poste }))) {
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
       const ligne = await db.prepare("SELECT gratuits, pris_mois, offerts, achetes FROM credits_comptes WHERE compte = ?").bind(compte).first();
@@ -317,7 +323,7 @@ export async function optionPayee(request, env, id, unites = 0) {
   const db = env.BUDGET, kv = env.TESTEURS;
   if (!db || !kv) return libre;
   try {
-    const compte = (await compteReconnu(request, kv)) || ((await adminConnecte(request, kv)) ? COMPTE_ADMIN : "");
+    const compte = (await payeurReconnu(request, kv)).compte || ((await adminConnecte(request, kv)) ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return libre;
     await preparerCredits(db);
     // La note du mouvement garde la quantité qui reste à servir.
