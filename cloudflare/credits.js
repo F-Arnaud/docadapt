@@ -7,7 +7,7 @@
 // Trois réserves, dépensées dans cet ordre et jamais mélangées :
 //   - les crédits de l'inscription : gratuits, donnés une fois, sans date limite ;
 //   - les crédits offerts  : gratuits, ajoutés ou retirés par l'administrateur, sans date limite ;
-//   - les crédits achetés  : pour un futur paiement (rien ne les alimente aujourd'hui).
+//   - les crédits achetés  : crédits d'un établissement, compris dans son année ou rechargés (src/offres.js).
 //
 // TextEduc : la personne valide ses documents (photo, PDF, Word…), chacun prend le prix, multiplié par
 // le nombre de tranches de 5 pages entamées pour un PDF ; la première création qui suit est comprise. Sans document, la création prend le prix (Arnaud, 23/12/2026).
@@ -129,6 +129,18 @@ const depuis = () => new Date(Date.now() - DUREE_DOCUMENTS_MS).toISOString();
 const prendreDocuments = async (db, id, compte, appli) =>
   (await db.prepare(`UPDATE credits_mouvements SET note = ?4 WHERE ${EN_ATTENTE}`).bind(compte, appli, depuis(), id).run()).meta.changes > 0;
 const libererDocuments = (db, id) => db.prepare("UPDATE credits_mouvements SET note = '' WHERE type = 'document' AND note = ?").bind(id);
+
+/** Ajoute des crédits achetés, une seule fois par id. */
+export async function ajouterAchat(db, { id, compte, credits, gratuits, note }) {
+  await preparerCredits(db);
+  if (await db.prepare("SELECT 1 FROM credits_mouvements WHERE id = ?").bind(id).first()) return;
+  await db.batch([
+    ouvrirCompte(db, compte, gratuits),
+    db.prepare("INSERT INTO credits_mouvements (id, compte, ts, mois, type, statut, d_achetes, note) VALUES (?, ?, ?, ?, 'achat', 'fait', ?, ?)")
+      .bind(id, compte, new Date().toISOString(), moisParis(), credits, note),
+    reporter(db, id, compte),
+  ]);
+}
 
 /** Rend les crédits d'une réservation, une seule fois. */
 export async function rendre(db, id, conso = "{}") {
@@ -268,7 +280,7 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
     const payeur = await payeurReconnu(request, kv);
     const compte = payeur.compte || (admin ? COMPTE_ADMIN : "");
     if (!compte || (await dejaCompte(request, kv))) return SANS_COMPTE;
-    if (payeur.arret) return { ...SANS_COMPTE, refus: "La location du logiciel NumEduc est terminée pour votre établissement. Vos fiches et vos crédits sont gardés : prévenez votre directeur." };
+    if (payeur.arret) return { ...SANS_COMPTE, refus: "L’abonnement de votre établissement est terminé. Vos fiches et vos crédits sont gardés : prévenez votre directeur." };
     await preparerCredits(db);
     await rendreAbandons(db, compte);
     const reglages = await lireReglagesCredits(db);
@@ -282,6 +294,7 @@ export async function ouvrirGeneration(request, env, appli, { aide = false, aide
       if (aide) return { ...SANS_COMPTE, refus: "Ce service gratuit a été très utilisé avec votre compte ces dernières 24 heures. Réessayez demain, ou écrivez-nous : https://numeduc.fr/contact" };
       const nom = reglages.nom[prix > 1 ? 1 : 0];
       const ligne = await db.prepare("SELECT gratuits, pris_mois, offerts, achetes FROM credits_comptes WHERE compte = ?").bind(compte).first();
+      if (payeur.poste) return { ...SANS_COMPTE, refus: `Votre établissement n’a plus assez de ${reglages.nom[1]}. Prévenez votre directeur : il peut recharger quand il le souhaite.` };
       if (solde(ligne, reglages).reste <= 0) return { ...SANS_COMPTE, refus: `Vous n’avez plus de ${reglages.nom[1]}. Votre solde : https://numeduc.fr/mon-compte` };
       return { ...SANS_COMPTE, refus: `Il ne vous reste pas assez de ${reglages.nom[1]} : ${document ? "ce document" : option ? "cette option" : "cette génération"} en demande ${prix} ${nom}. Votre solde : https://numeduc.fr/mon-compte` };
     }

@@ -119,8 +119,8 @@ export async function participantReconnu(request, kv) {
 // Une école, une institution ou une entreprise a UN compte ; chaque enseignant y relie ses ordinateurs avec son code
 // (src/postes.js du dépôt numeduc). Le poste dépense les crédits du compte, et rien d'autre : compteReconnu l'ignore, donc tout ce qui gère
 // le compte (suppression, achats, codes, liaison d'une application) lui est fermé sans qu'il faille y penser.
-//   utilisateur:<email>.etablissement   { depuis, jusqu, nom }, posé dans /admin/utilisateurs ; retiré, tous les postes
-//                                       s'arrêtent. jusqu : dernier jour payé de la location (AAAA-MM-JJ), "" = sans fin
+//   utilisateur:<email>.etablissement   { depuis, jusqu, personnes, nom }, posé dans /admin/utilisateurs ; retiré, tous les postes
+//                                       s'arrêtent. jusqu : dernier jour payé de l'abonnement (AAAA-MM-JJ), "" = sans fin
 //   poste:<email>:<id>                  { id, nom… } : une personne ; effacé, ses ordinateurs s'arrêtent (à une minute près)
 // Cookie : même nom que celui d'un compte, valeur p1.<email en base64url>.<id>.<expiration>.<signature>
 export const clePoste = (email, id) => `poste:${email}:${id}`;
@@ -132,15 +132,15 @@ export async function fabriquerCookiePoste(kv, email, id, dureeJours = 365) {
   return `${COOKIE_TESTEUR}=${valeur}; Domain=numeduc.fr; Path=/; Max-Age=${dureeJours * 86400}; Secure; HttpOnly; SameSite=Lax`;
 }
 
-// Location du logiciel PC : après le dernier jour payé, l'établissement a encore 15 jours pour la régler. Ensuite ses postes
+// Abonnement d'un an au logiciel PC : après le dernier jour payé, l'établissement a encore 15 jours pour le renouveler. Ensuite ses postes
 // ne créent plus rien ; ses crédits et ses codes sont gardés, et tout repart dès que la date est repoussée.
-export const DELAI_LOCATION_JOURS = 15;
+export const DELAI_ABONNEMENT_JOURS = 15;
 const jourDeParis = (ms) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date(ms));
 /** "" (à jour ou sans fin), "retard" (dans les 15 jours) ou "arret". */
-export function etatLocation(etablissement) {
+export function etatAbonnement(etablissement) {
   const jusqu = etablissement && etablissement.jusqu;
   if (!jusqu || jusqu >= jourDeParis(Date.now())) return "";
-  return jusqu >= jourDeParis(Date.now() - DELAI_LOCATION_JOURS * 86400000) ? "retard" : "arret";
+  return jusqu >= jourDeParis(Date.now() - DELAI_ABONNEMENT_JOURS * 86400000) ? "retard" : "arret";
 }
 
 /** { compte, id, nom, etablissement, arret } si la requête vient d'un poste toujours relié à un compte établissement, sinon null. */
@@ -154,7 +154,7 @@ export async function posteReconnu(request, kv) {
     kv.get("utilisateur:" + compte, { type: "json", cacheTtl: CACHE_S }),
     kv.get(clePoste(compte, m[3]), { type: "json", cacheTtl: CACHE_S }),
   ]);
-  return fiche && fiche.etablissement && poste ? { compte, id: m[3], nom: poste.nom, etablissement: fiche.etablissement.nom || "", arret: etatLocation(fiche.etablissement) === "arret" } : null;
+  return fiche && fiche.etablissement && poste ? { compte, id: m[3], nom: poste.nom, etablissement: fiche.etablissement.nom || "", arret: etatAbonnement(fiche.etablissement) === "arret" } : null;
 }
 
 /** Qui paie la génération : { compte, poste, arret } ; poste vaut "" pour une personne connectée à son compte. */
